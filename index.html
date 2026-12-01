@@ -6258,12 +6258,13 @@ function buildEntryTypeSelector(){
     return '<button onclick="S.entryType=\''+t.id+'\';render()" style="'+
       'display:flex;align-items:center;gap:16px;'+
       'width:100%;padding:16px 18px;'+
-      'background:'+(sel?t.bg.replace('0.06','0.14').replace('0.05','0.12'):t.bg)+';'+
-      'border:1px solid '+(sel?t.c:t.bc)+';'+
+      'background:'+(sel?'rgba(255,252,245,0.28)':'rgba(255,252,245,0.13)')+';'+
+      'backdrop-filter:blur(18px) saturate(1.4);-webkit-backdrop-filter:blur(18px) saturate(1.4);'+
+      'border:1px solid '+(sel?t.c:'rgba(200,175,130,0.22)')+';'+
       'border-left:3px solid '+t.c+';'+
-      'border-radius:1px;cursor:pointer;text-align:left;'+
+      'border-radius:2px;cursor:pointer;text-align:left;'+
       'transition:all 0.25s;margin-bottom:8px;'+
-      'box-shadow:'+(sel?'0 3px 16px rgba(0,0,0,0.08)':'none')+';'+
+      'box-shadow:'+(sel?'0 4px 24px rgba(0,0,0,0.10),inset 0 1px 0 rgba(255,255,255,0.35)':'0 2px 10px rgba(0,0,0,0.04),inset 0 1px 0 rgba(255,255,255,0.22)')+';'+
     '">'+
       '<div style="font-size:22px;color:'+t.c+';flex-shrink:0;width:32px;text-align:center;">'+t.glyph+'</div>'+
       '<div style="flex:1;">'+
@@ -6274,7 +6275,10 @@ function buildEntryTypeSelector(){
     '</button>';
   }).join('');
 
-  return '<div style="max-width:640px;margin:0 auto;padding:28px 28px 60px;">'+
+  return '<div style="max-width:640px;margin:0 auto;padding:28px 28px 60px;'+
+    'background:rgba(255,252,245,0.18);backdrop-filter:blur(28px) saturate(1.5);-webkit-backdrop-filter:blur(28px) saturate(1.5);'+
+    'border-radius:3px;border:1px solid rgba(200,175,130,0.18);'+
+    'box-shadow:0 8px 40px rgba(80,50,20,0.10),inset 0 1px 0 rgba(255,255,255,0.4);">'+
     '<div style="text-align:center;margin-bottom:24px;position:relative;">'+
       leafBorderSVG(145,85,28)+
       '<div style="padding:12px 0 4px;">'+
