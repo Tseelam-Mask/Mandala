@@ -1201,8 +1201,21 @@ const _JUNG_MEMORY_SYS_BY_TYPE={
   feeling:{preamble:'You have just completed a depth analysis of a somatic/emotional signal (Feeling).',what:'the somatic experience, its location, trigger context, and dialogue',note:"Feelings are body-knowing. The 'symbol' here is the somatic pattern itself — what the body was saying. Prioritize body_location and somatic_summary."},
   journal:{preamble:'You have just completed a depth analysis of a waking journal entry.',what:'the waking experience, emotional tone, symbolic echoes, and any archetypal resonances',note:"A waking journal entry often reveals what consciousness is circling but not yet owning. The 'symbol' is the image or figure most charged with meaning."},
 };
-function _JUNG_MEMORY_SYS_BASE(entryType){
+function _JUNG_MEMORY_SYS_BASE(entryType, symbolFamilies){
   const ctx=_JUNG_MEMORY_SYS_BY_TYPE[entryType]||_JUNG_MEMORY_SYS_BY_TYPE.dream;
+
+  // Build symbolic families context block when families exist
+  let familiesContext='';
+  const familyEntries=symbolFamilies?Object.entries(symbolFamilies):[];
+  if(familyEntries.length>0){
+    const familyLines=familyEntries.map(([name,fam])=>{
+      const members=(fam.members||[]).join(', ');
+      const conf=fam.confirmed?' (confirmed)':' (provisional)';
+      return `  "${name}"${conf}: ${members}`;
+    }).join('\n');
+    familiesContext=`\n\nSYMBOLIC FAMILIES already recognized for this dreamer:\n${familyLines}\n\nFor each symbol or figure extracted below, check whether it belongs to one of these families — same psychic content in a different cultural or imaginal vessel. The connection is not semantic (cobra ≠ dragon linguistically) but qualitative: does this symbol carry the same feeling-tone, archetypal territory, or quality of encounter as the family's existing members?\n`;
+  }
+
   return `${ctx.preamble} Now generate a structured symbolic record for longitudinal subconscious memory.
 
 This record feeds a unified memory layer spanning ALL entry types (dream, sign, vision, feeling, journal). Jung will draw on it across future sessions to notice recurring symbols, figures, and alchemical movement.
@@ -1226,6 +1239,8 @@ Better to under-record than over-interpret. Sparse and accurate. Leave fields as
 For images: emotional_intensity is 0=none, 1=low, 2=medium, 3=high, 4=extreme. somatic_charge = true if body sensation accompanies this symbol. engagement_level = how the dreamer related to it: "active_relationship" | "partially_metabolized" | "observed_not_engaged" | "avoided" | "never_addressed".
 
 For figures: relationship_state = current ego stance toward this figure across all entries: "active_relationship" | "projected" | "avoided". When uncertain, use "observed_not_engaged".
+${familiesContext}
+For symbolic_lineage_connections: only record connections you can genuinely ground in the entry's actual content — the quality of the encounter, the feeling-tone, what the dreamer's body or attention did in relation to it. If no connection is clear, leave the array empty. For confidence: "high" = the basis is unambiguous from the entry; "medium" = plausible but requires inference; "low" = speculative (do not record low-confidence connections). Do not create a new family for a symbol that obviously belongs to an existing one, and do not force a symbol into a family that doesn't fit.
 
 Return ONLY valid JSON. No prose. No explanation. Exactly this structure:
 {
@@ -1271,7 +1286,16 @@ Return ONLY valid JSON. No prose. No explanation. Exactly this structure:
   "anima_animus_presence": false,
   "self_imagery": false,
   "somatic_summary": "",
-  "oracle_question_left_open": ""
+  "oracle_question_left_open": "",
+  "symbolic_lineage_connections": [
+    {
+      "symbol": "",
+      "proposed_family": "",
+      "related_to": [],
+      "confidence": "high|medium",
+      "basis": ""
+    }
+  ]
 }`;
 }
 function JUNG_SYS(){
@@ -1296,7 +1320,7 @@ function JUNG_OPENING_SYS(entryType){
   return li?li+'\n\n'+base:base;
 }
 function JUNG_BREAKDOWN_SYS(){const li=langInstruction();return li?li+'\n\n'+_JUNG_BREAKDOWN_SYS_BASE:_JUNG_BREAKDOWN_SYS_BASE;}
-function JUNG_MEMORY_SYS(entryType){const li=langInstruction();const base=_JUNG_MEMORY_SYS_BASE(entryType||'dream');return li?li+'\n\n'+base:base;}
+function JUNG_MEMORY_SYS(entryType,symbolFamilies){const li=langInstruction();const base=_JUNG_MEMORY_SYS_BASE(entryType||'dream',symbolFamilies||null);return li?li+'\n\n'+base:base;}
 
 
 // ── Mandala Cloud ─────────────────────────────────────────────────────────────
@@ -1465,6 +1489,27 @@ function buildLongitudinalBriefText(brief){
     });
     echoLines.push('These are not open questions anymore. Something is in motion. Hold that differently than what is still waiting.');
     lines.push(echoLines.join('\n'));
+  }
+
+  // Symbolic family arcs — complexes recognized across different surface forms
+  // The same psychic content in multiple vessels, tracked as one movement
+  const familyArcs=brief.familyArcs;
+  if(familyArcs?.length){
+    const famLines=[
+      '[SYMBOLIC FAMILY MOVEMENT — the same complex in different vessels; track the whole, not the form]',
+    ];
+    const directionPhrases={
+      integrating:'moving toward',
+      defended:'pulling back from',
+    };
+    familyArcs.forEach(fa=>{
+      const memberStr=fa.members.join(', ');
+      const countStr=`${fa.members.length} form${fa.members.length>1?'s':''}`;
+      const dirPhrase=directionPhrases[fa.direction]||fa.direction;
+      const conf=fa.confirmed?'':'(provisional)';
+      famLines.push(`${fa.familyName}${conf?` ${conf}`:''} [${countStr}: ${memberStr}] — ${fa.totalAppearances} entries, ${dirPhrase} ${fa.mostRecentState}. Most recent state: ${fa.mostRecentState}. Meet this complex where it is now.`);
+    });
+    lines.push(famLines.join('\n'));
   }
 
   return lines.join('\n');
@@ -1761,7 +1806,8 @@ async function extractMemoryRecord(){
   const integrateLine=dream.stages.integrate?`\n\nIntegration:\n${dream.stages.integrate}`:'';
   const prompt=`${journalLine}Dialogue:\n${conv}${integrateLine}`;
   try{
-    const raw=await callClaude(JUNG_MEMORY_SYS(entryType),[{role:'user',content:prompt}],500);
+    const families=_longitudinalBrief?.symbolFamilies||null;
+    const raw=await callClaude(JUNG_MEMORY_SYS(entryType,families),[{role:'user',content:prompt}],600);
     const cleaned=raw.trim().replace(/^```[a-z]*\n?/,'').replace(/\n?```$/,'').trim();
     const parsed=JSON.parse(cleaned);
     // Stamp entry_id and entry_type from source of truth
@@ -1769,6 +1815,18 @@ async function extractMemoryRecord(){
     parsed.entry_type=entryType;
     updateDream(S.activeDreamId,d=>({...d,stages:{...d.stages,memoryRecord:parsed}}));
     console.log('[Memory] Pass 1 extraction stored for',entryType,S.activeDreamId);
+    // Send lineage connections to server for family accumulation (fire-and-forget)
+    if(parsed.symbolic_lineage_connections?.length){
+      fetch(BASE+'/api/symbols/lineage',{method:'POST',
+        headers:{'Content-Type':'application/json','Authorization':'Bearer '+S.token},
+        body:JSON.stringify({lineageConnections:parsed.symbolic_lineage_connections})
+      }).then(r=>r.ok&&r.json()).then(res=>{
+        if(res?.symbolFamilies){
+          // Update local brief cache with server's authoritative families
+          if(_longitudinalBrief)_longitudinalBrief.symbolFamilies=res.symbolFamilies;
+        }
+      }).catch(()=>{});
+    }
   }catch(e){console.warn('[Memory] Pass 1 extraction failed silently:',e.message);}
 }
 
@@ -1794,12 +1852,22 @@ async function mapArchive(){
       const journalLine=`${label}: "${d.stages.journal}"\n\n`;
       const integrateLine=d.stages.integrate?`\n\nIntegration:\n${d.stages.integrate}`:'';
       const prompt=`${journalLine}${conv?'Dialogue:\n'+conv:''}${integrateLine}`;
-      const raw=await callClaude(JUNG_MEMORY_SYS(entryType),[{role:'user',content:prompt}],500);
+      const families=_longitudinalBrief?.symbolFamilies||null;
+      const raw=await callClaude(JUNG_MEMORY_SYS(entryType,families),[{role:'user',content:prompt}],600);
       const cleaned=raw.trim().replace(/^```[a-z]*\n?/,'').replace(/\n?```$/,'').trim();
       const parsed=JSON.parse(cleaned);
       parsed.entry_id=d.id;
       parsed.entry_type=entryType;
       updateDream(d.id,e=>({...e,stages:{...e.stages,memoryRecord:parsed}}));
+      // Send lineage connections for family accumulation (fire-and-forget)
+      if(parsed.symbolic_lineage_connections?.length){
+        fetch(BASE+'/api/symbols/lineage',{method:'POST',
+          headers:{'Content-Type':'application/json','Authorization':'Bearer '+S.token},
+          body:JSON.stringify({lineageConnections:parsed.symbolic_lineage_connections})
+        }).then(r=>r.ok&&r.json()).then(res=>{
+          if(res?.symbolFamilies&&_longitudinalBrief)_longitudinalBrief.symbolFamilies=res.symbolFamilies;
+        }).catch(()=>{});
+      }
     }catch(e){
       S.archiveMapProgress.failed++;
       console.warn('[Archive map] Failed for',d.id,e.message);
@@ -2732,13 +2800,23 @@ async function saveJournalToMemory(dreamId){
   // Lightweight memory extraction — no Jung dialogue, just the raw entry
   var prompt='Waking Journal Entry: "'+text+'"\n\n[No dialogue — extract symbolic markers from this waking entry alone.]';
   try{
-    var raw=await callClaude(JUNG_MEMORY_SYS(entryType),[{role:'user',content:prompt}],500);
+    var families=_longitudinalBrief?.symbolFamilies||null;
+    var raw=await callClaude(JUNG_MEMORY_SYS(entryType,families),[{role:'user',content:prompt}],600);
     var cleaned=raw.trim().replace(/^```[a-z]*\n?/,'').replace(/\n?```$/,'').trim();
     var parsed=JSON.parse(cleaned);
     parsed.entry_id=dreamId;
     parsed.entry_type=entryType;
     parsed.unanalyzed=true; // flag: raw deposit, no Jung conversation
     updateDream(dreamId,function(d){return Object.assign({},d,{stages:Object.assign({},d.stages,{memoryRecord:parsed})});});
+    // Send lineage connections for family accumulation (fire-and-forget)
+    if(parsed.symbolic_lineage_connections&&parsed.symbolic_lineage_connections.length){
+      fetch(BASE+'/api/symbols/lineage',{method:'POST',
+        headers:{'Content-Type':'application/json','Authorization':'Bearer '+S.token},
+        body:JSON.stringify({lineageConnections:parsed.symbolic_lineage_connections})
+      }).then(function(r){return r.ok&&r.json();}).then(function(res){
+        if(res&&res.symbolFamilies&&_longitudinalBrief)_longitudinalBrief.symbolFamilies=res.symbolFamilies;
+      }).catch(function(){});
+    }
   }catch(e){console.warn('[Journal memory] Silent extraction failed:',e.message);}
   S.loading=false;
   // Return to home — entry saved, memory deposited
