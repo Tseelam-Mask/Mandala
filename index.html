@@ -1436,6 +1436,37 @@ function buildLongitudinalBriefText(brief){
     }
   }
 
+  // Integration arcs — how relationship to symbols and figures has moved over time
+  // Oracle uses this to recognize movement, not to announce it
+  const arcs=brief.evolutionArcs;
+  if(arcs?.length){
+    const arcLines=['[INTEGRATION MOVEMENT — do not name this directly; let it inform depth of recognition]'];
+    arcLines.push('These symbols and figures have shown movement in how the dreamer relates to them:');
+    arcs.forEach(a=>{
+      const kind=a.kind==='figure'?'figure':'symbol';
+      const dir=a.direction==='integrating'?'moving toward':'pulling back from';
+      arcLines.push(`— ${a.symbol} (${kind}, ${a.count} appearances): ${dir} engagement — ${a.earliest} → ${a.mostRecent}`);
+    });
+    arcLines.push('If this material surfaces, meet it at its current position, not its earliest one.');
+    lines.push(arcLines.join('\n'));
+  }
+
+  // Echoed questions — Oracle questions the psyche has begun answering through return of symbols
+  // The Oracle left a question open; the psyche brought back the symbol it was asked about.
+  const echoed=brief.echoedQuestions;
+  if(echoed?.length){
+    const echoLines=[
+      '[QUESTIONS THE PSYCHE IS ANSWERING — do not announce this; simply be present to it]',
+      'These Oracle questions were left open and the psyche has returned to their territory:',
+    ];
+    echoed.forEach(eq=>{
+      const syms=eq.returnedSymbols.map(s=>`${s.symbol}(×${s.returnCount})`).join(', ');
+      echoLines.push(`— "${eq.question}" — the psyche has returned: ${syms}`);
+    });
+    echoLines.push('These are not open questions anymore. Something is in motion. Hold that differently than what is still waiting.');
+    lines.push(echoLines.join('\n'));
+  }
+
   return lines.join('\n');
 }
 
