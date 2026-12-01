@@ -1412,6 +1412,30 @@ function buildLongitudinalBriefText(brief){
     lines.push(threadLines.join('\n'));
   }
 
+  // Receptivity profile — register calibration for this person
+  const rp=brief.receptivityProfile;
+  if(rp?.primary){
+    const primaryInstructions={
+      symbolic:'This person enters through image and symbol. Hold figures precisely. Let the symbol do its work before moving toward meaning.',
+      somatic:'This person enters through the body. When material is heavy, begin with what is felt before what is named.',
+      narrative:'This person enters through story and sequence. Follow the thread of events. The arc matters as much as the image.',
+      relational:'This person enters through figures and relationship. The who carries as much as the what. Notice how they speak of the figures they encounter.',
+      sparse:'This person enters carefully. Do not pull. Receive what is offered and wait.',
+    };
+    const secondaryModifiers={
+      symbolic:' Stay close to the imaginal.',
+      somatic:' Track the body.',
+      narrative:' Follow the thread.',
+      relational:' Notice the figures.',
+      sparse:' Let silence be enough.',
+    };
+    const primary=primaryInstructions[rp.primary]||'';
+    const secondary=rp.secondary&&rp.secondary!==rp.primary?secondaryModifiers[rp.secondary]||'':'';
+    if(primary){
+      lines.push(`[RECEPTIVE REGISTER — how this person enters the work]\n${primary}${secondary}`);
+    }
+  }
+
   return lines.join('\n');
 }
 
