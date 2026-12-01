@@ -1213,6 +1213,14 @@ Threshold crossed = true ONLY when:
 - Dreamer confronts death, dissolution, or complete overwhelm AND responds with conscious choice
 - OR a genuinely new figure or archetypal territory appears for the first time in the narrative
 
+When threshold_crossed = true, also assess the four confirmation signals:
+- somatic_confirmed: the body was present at the threshold — a physical sensation was named during the confrontation or in direct response to it. Not general anxiety; specific body awareness accompanying the crossing.
+- behavioral_echo: the dreamer described a real-world change in behavior, action, or choice that followed from what was faced. This appears in entries after a threshold, or in journal/reflection entries looking back at one. Not intention — actual change.
+- symbolic_closure: the symbol or figure central to the threshold appears in this entry with different quality — the dreamer relates to it differently than before. Movement, not repetition.
+- language_shift: the dreamer articulated the threshold material in their own words — not the Oracle's language, their own formulation of what was encountered.
+
+Each signal is false by default. Mark true only when clearly present in the material. A threshold with no signals confirmed is a recognized moment. A threshold with multiple signals confirmed is metabolized territory.
+
 Better to under-record than over-interpret. Sparse and accurate. Leave fields as null/false/[] if genuinely absent.
 
 For images: emotional_intensity is 0=none, 1=low, 2=medium, 3=high, 4=extreme. somatic_charge = true if body sensation accompanies this symbol. engagement_level = how the dreamer related to it: "active_relationship" | "partially_metabolized" | "observed_not_engaged" | "avoided" | "never_addressed".
@@ -1251,7 +1259,13 @@ Return ONLY valid JSON. No prose. No explanation. Exactly this structure:
   "individuation_marker": {
     "stage_indicator": "",
     "threshold_crossed": false,
-    "threshold_description": ""
+    "threshold_description": "",
+    "threshold_signals": {
+      "somatic_confirmed": false,
+      "behavioral_echo": false,
+      "symbolic_closure": false,
+      "language_shift": false
+    }
   },
   "shadow_content": [],
   "anima_animus_presence": false,
