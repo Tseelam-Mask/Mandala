@@ -1635,17 +1635,19 @@ async function apiCall(path,method,body,auth=true,redirectOnExpiry=false){
   return data;
 }
 
-async function callClaude(system,messages,maxTokens=1200){
+// model: 'sonnet' (default, live Oracle depth) or 'haiku' (extraction, utility, batch)
+async function callClaude(system,messages,maxTokens=1200,model='sonnet'){
   const token=getToken();
   const headers={'Content-Type':'application/json'};
   if(token) headers['Authorization']='Bearer '+token;
+  const modelId=model==='haiku'?'claude-haiku-4-5':'claude-sonnet-4-6';
 
   // Try Railway backend first
   try{
     const res=await fetch(BASE+'/api/dream',{
       method:'POST',
       headers:headers,
-      body:JSON.stringify({model:'claude-sonnet-4-6',max_tokens:maxTokens,system,messages})
+      body:JSON.stringify({model:modelId,max_tokens:maxTokens,system,messages})
     });
     if(res.status===401 && token){clearAuth();S.view='login';render();throw new Error('Session expired');}
     if(res.ok){
@@ -1668,7 +1670,7 @@ async function callClaude(system,messages,maxTokens=1200){
         'anthropic-version':'2023-06-01',
         'anthropic-dangerous-direct-browser-access':'true'
       },
-      body:JSON.stringify({model:'claude-sonnet-4-6',max_tokens:maxTokens,system,messages})
+      body:JSON.stringify({model:modelId,max_tokens:maxTokens,system,messages})
     });
     if(res.ok){
       const data=await res.json();
@@ -1807,7 +1809,7 @@ async function extractMemoryRecord(){
   const prompt=`${journalLine}Dialogue:\n${conv}${integrateLine}`;
   try{
     const families=_longitudinalBrief?.symbolFamilies||null;
-    const raw=await callClaude(JUNG_MEMORY_SYS(entryType,families),[{role:'user',content:prompt}],600);
+    const raw=await callClaude(JUNG_MEMORY_SYS(entryType,families),[{role:'user',content:prompt}],600,'haiku');
     const cleaned=raw.trim().replace(/^```[a-z]*\n?/,'').replace(/\n?```$/,'').trim();
     const parsed=JSON.parse(cleaned);
     // Stamp entry_id and entry_type from source of truth
@@ -1853,7 +1855,7 @@ async function mapArchive(){
       const integrateLine=d.stages.integrate?`\n\nIntegration:\n${d.stages.integrate}`:'';
       const prompt=`${journalLine}${conv?'Dialogue:\n'+conv:''}${integrateLine}`;
       const families=_longitudinalBrief?.symbolFamilies||null;
-      const raw=await callClaude(JUNG_MEMORY_SYS(entryType,families),[{role:'user',content:prompt}],600);
+      const raw=await callClaude(JUNG_MEMORY_SYS(entryType,families),[{role:'user',content:prompt}],600,'haiku');
       const cleaned=raw.trim().replace(/^```[a-z]*\n?/,'').replace(/\n?```$/,'').trim();
       const parsed=JSON.parse(cleaned);
       parsed.entry_id=d.id;
@@ -2175,7 +2177,7 @@ async function generateAffirmations(dreamId){
   const prompt=vaLabel+': "'+dream.stages.journal+'"\n\nJungian dialogue:\n'+conv+'\n\nThe dreamer has chosen: '+selectedOptions.join(', ')+'\n'+(followUp?'Specific plan: '+followUp:'')+'\n\nAs Jung, generate 5-7 short, powerful affirmations (1-2 sentences each) that:\n1. Directly address the unconscious content and shadow material identified in the dream\n2. Are specifically tailored to be used DURING the chosen physical practice\n3. Speak in first person, present tense\n4. Weave the dream imagery into the affirmation\n5. Are visceral, embodied, not abstract\n\nFormat: return ONLY a JSON array of strings, nothing else. Example: ["I carry my father\'s strength without his wounds.", "Each step dissolves what the dream revealed."]';
   S.loading=true;render();
   try{
-    const r=await callClaude('Return only a valid JSON array of affirmation strings. No explanation, no markdown.',[{role:'user',content:prompt}],800);
+    const r=await callClaude('Return only a valid JSON array of affirmation strings. No explanation, no markdown.',[{role:'user',content:prompt}],800,'haiku');
     const clean=r.trim().replace(/^```[a-z]*\n?/,'').replace(/\n?```$/,'').trim();
     S.integAffirmations=JSON.parse(clean);
     // Also generate the integration text
@@ -2801,7 +2803,7 @@ async function saveJournalToMemory(dreamId){
   var prompt='Waking Journal Entry: "'+text+'"\n\n[No dialogue — extract symbolic markers from this waking entry alone.]';
   try{
     var families=_longitudinalBrief?.symbolFamilies||null;
-    var raw=await callClaude(JUNG_MEMORY_SYS(entryType,families),[{role:'user',content:prompt}],600);
+    var raw=await callClaude(JUNG_MEMORY_SYS(entryType,families),[{role:'user',content:prompt}],600,'haiku');
     var cleaned=raw.trim().replace(/^```[a-z]*\n?/,'').replace(/\n?```$/,'').trim();
     var parsed=JSON.parse(cleaned);
     parsed.entry_id=dreamId;
@@ -3845,7 +3847,7 @@ async function maybeTrimTemporalConversation(){
   const existingSummary=hasSummary?conv[0].text:'';
   const compressionPrompt=(existingSummary?'PREVIOUS SUMMARY:\n'+existingSummary+'\n\n':'')+'NEW EXCHANGES TO INCORPORATE:\n'+toCompress.map(t=>(t.role==='jung'?'Jung: ':'Shiva: ')+t.text).join('\n\n')+'\n\nDistill these into a 120-word living summary of the key temporal insights, what season was named, and what the dreamer was shown about the quality of this period. Write it as Jung\'s compact notes on the timing reading.';
   try{
-    const summary=await callClaude('You are Mandala\'s memory. Distill this temporal reading into compact notes Jung can carry forward.',[{role:'user',content:compressionPrompt}],350);
+    const summary=await callClaude('You are Mandala\'s memory. Distill this temporal reading into compact notes Jung can carry forward.',[{role:'user',content:compressionPrompt}],350,'haiku');
     const newConv=[{role:'summary',text:summary.trim()},...toKeep];
     saveTemporalConversation(newConv);
     S.temporalConv=newConv;
@@ -4393,7 +4395,7 @@ async function maybeTrimPatternsConversation(){
   const existingSummary=hasSummary?conv[0].text:'';
   const compressionPrompt=(existingSummary?'PREVIOUS SUMMARY:\n'+existingSummary+'\n\n':'')+'NEW EXCHANGES TO INCORPORATE:\n'+toCompress.map(t=>(t.role==='jung'?'Jung: ':'Shiva: ')+t.text).join('\n\n')+'\n\nDistill these into a 150-word living summary of the key psychological insights, symbols named, and individuation observations made so far. Write it as Jung\'s own notes — compact, precise, no conversation scaffolding.';
   try{
-    const summary=await callClaude('You are Mandala\'s memory. Distill this analytical conversation into compact notes Jung can carry forward.',[{role:'user',content:compressionPrompt}],400);
+    const summary=await callClaude('You are Mandala\'s memory. Distill this analytical conversation into compact notes Jung can carry forward.',[{role:'user',content:compressionPrompt}],400,'haiku');
     const newConv=[{role:'summary',text:summary.trim()},...toKeep];
     savePatternsConversation(newConv);
     S.patternsConv=newConv;
@@ -4637,7 +4639,7 @@ async function extractPatternsRecord(){
   if(conv.length<3)return;
   const convStr=conv.map(t=>`${t.role==='jung'?'Jung':'Dreamer'}: ${t.text}`).join('\n\n');
   try{
-    const raw=await callClaude(_JUNG_PATTERNS_RECORD_SYS,[{role:'user',content:'Session:\n\n'+convStr}],600);
+    const raw=await callClaude(_JUNG_PATTERNS_RECORD_SYS,[{role:'user',content:'Session:\n\n'+convStr}],600,'haiku');
     const cleaned=raw.trim().replace(/^```[a-z]*\n?/,'').replace(/\n?```$/,'').trim();
     const parsed=JSON.parse(cleaned);
     savePatternsRecord(parsed);
