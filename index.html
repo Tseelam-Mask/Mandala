@@ -1369,10 +1369,35 @@ function buildLongitudinalBriefText(brief){
     const prLines=[];
     if(pr.whatWasNamed) prLines.push(`Last pattern reading named: ${pr.whatWasNamed}`);
     if(pr.dreamerInsight) prLines.push(`Dreamer articulated: ${pr.dreamerInsight}`);
-    if(pr.openQuestions?.length) prLines.push(`Still open: ${pr.openQuestions.slice(0,2).join('; ')}`);
     if(pr.alchemicalStage) prLines.push(`Pattern reading stage: ${pr.alchemicalStage}`);
     if(prLines.length) lines.push(prLines.join(' | '));
   }
+
+  // Open threads — separate attentional block, not data reporting
+  // The Oracle should recognize return, not announce history
+  const ot=brief.openThreads;
+  const hasQuestions=ot?.openQuestions?.length>0;
+  const hasArrivals=ot?.unmetArrivals?.length>0;
+  if(hasQuestions||hasArrivals){
+    const threadLines=[
+      '[UNFINISHED MATERIAL — hold as attentional orientation, not as topics to introduce]',
+      'If any of the following surfaces in this conversation — through image, language, or somatic signal — recognize it as return rather than arrival. Do not name it as something from before. Simply be more present with it.',
+    ];
+    if(hasQuestions){
+      threadLines.push('Questions still alive:');
+      ot.openQuestions.forEach(q=>{
+        threadLines.push(`— ${q.text}${q.persistent?' • returned across multiple sessions':''}`);
+      });
+    }
+    if(hasArrivals){
+      threadLines.push('Presences that arrived and were not fully received:');
+      ot.unmetArrivals.forEach(a=>{
+        threadLines.push(`— ${a.text}${a.persistent?' • returned across multiple sessions':''}`);
+      });
+    }
+    lines.push(threadLines.join('\n'));
+  }
+
   return lines.join('\n');
 }
 
@@ -4438,6 +4463,8 @@ Return ONLY valid JSON. No prose. No explanation. Exactly this structure:
   "archetypal_movement": "",
   "alchemical_stage_observed": "",
   "open_questions": [],
+  "unmet_arrivals": [],
+  "persistence_note": "",
   "what_was_named": "",
   "dreamer_insight": ""
 }
@@ -4446,9 +4473,15 @@ key_themes: 2-4 short phrases — the main territory covered.
 symbols_discussed: which symbols from the map came alive in conversation.
 archetypal_movement: one sentence — what shift or movement is visible in the psyche.
 alchemical_stage_observed: nigredo/albedo/citrinitas/rubedo — what stage the whole is in.
-open_questions: 1-3 questions that remain alive and unresolved after this session.
+open_questions: 1-3 questions that remain consciously alive and unresolved. Include questions that were explicitly named as open, and questions that are visibly alive in the unresolved material even if neither party named them directly as questions. Grammatically: questions.
+unmet_arrivals: 1-3 presences that surfaced in this session and were not fully entered — meaning the conversation moved on before the image, figure, or sensation was genuinely dwelt in. Not the same as something that was held without being interpreted: if Mandala stayed with something in silence or reflected it cleanly and the dreamer received it, that is not an unmet arrival even if no interpretation was offered. Use noun phrases or brief image descriptions, not questions: "the grandfather figure that emerged once," "the chest pressure named and left," "the recurring water that was noted but not followed." Leave empty [] if everything that arrived was genuinely received.
+persistence_note: leave as empty string — populated by the system when this unmet arrival has persisted across multiple sessions.
 what_was_named: one sentence — the most precise thing that was named in this session that hadn't been named before.
 dreamer_insight: the most significant thing the dreamer themselves articulated.
+
+The distinction between open_questions and unmet_arrivals matters:
+— open_questions are what was consciously held open: the question was named or is visibly alive in the unresolved territory.
+— unmet_arrivals are what arrived without being fully entered: the material was present but the conversation moved on before it was received.
 
 Sparse and accurate. Leave as empty string/[] if genuinely absent.`;
 
