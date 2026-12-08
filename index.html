@@ -2180,7 +2180,15 @@ async function startVoice(){
   rec.interimResults = true;
   rec.maxAlternatives = 1;
 
-  const baseText = S.replyText || S.newDreamText || '';
+  // Capture the current textarea value at the moment recording starts —
+  // do NOT use S.replyText which may be stale from a previous conversation.
+  var activeBox = null;
+  var boxIds = ['reply-box','vessel-reply-box','individ-reply-box','new-text','journal-textarea'];
+  for(var bi=0;bi<boxIds.length;bi++){
+    var el=document.getElementById(boxIds[bi]);
+    if(el){activeBox=el;break;}
+  }
+  const baseText = activeBox ? activeBox.value : '';
   let finalTranscript = '';
   let restartCount = 0;
 
@@ -2199,14 +2207,18 @@ async function startVoice(){
       }
     }
     const full = (baseText + (baseText?' ':'') + finalTranscript + interim).trim();
-    S.replyText = full;
-    S.newDreamText = full;
-    // Update textarea directly without re-render (preserves cursor)
-    var boxes = ['reply-box','new-text','journal-textarea'];
-    for(var b=0;b<boxes.length;b++){
-      var box = document.getElementById(boxes[b]);
-      if(box){ box.value = full; break; }
+    // Update the active textarea directly (no re-render, preserves cursor)
+    var box = document.getElementById(boxIds[0]);
+    for(var b=0;b<boxIds.length;b++){
+      var candidate = document.getElementById(boxIds[b]);
+      if(candidate){ box=candidate; break; }
     }
+    if(box) box.value = full;
+    // Mirror into state only for the reply box targets
+    if(box && box.id==='reply-box') S.replyText = full;
+    else if(box && box.id==='vessel-reply-box') S.vesselReplyText = full;
+    else if(box && box.id==='individ-reply-box') S.individReplyText = full;
+    else if(box && box.id==='new-text') S.newDreamText = full;
   };
 
   rec.onerror = function(e){
@@ -2224,12 +2236,6 @@ async function startVoice(){
       try{ rec.start(); }catch(ex){ S.isRecording=false; render(); }
     } else {
       S.isRecording = false;
-      // Commit final text
-      const full = (baseText + (baseText?' ':'') + finalTranscript).trim();
-      if(full){
-        S.replyText = full;
-        S.newDreamText = full;
-      }
       render();
     }
   };
