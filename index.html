@@ -348,7 +348,7 @@ let S={
   newDreamTitle:'',newDreamText:'',storageOk:false,symbolLoading:false,
   entryType:'dream',
   archiveFilter:'all',
-  authEmail:'',authPassword:'',authMode:'login',authError:'',authLoading:false,
+  authEmail:'',authPassword:'',authMode:'login',authError:'',authLoading:false,resetToken:'',
   userLang:(()=>{const ls=localStorage.getItem('mandala_lang');const ss=sessionStorage.getItem('mandala_lang');const ck=(document.cookie.match(/mandala_lang=([^;]+)/)||[])[1];return ls||ss||ck||'en';})(),showFeedback:false,feedbackSent:false,
   isRecording:false,voiceRec:null,vesselReplyText:'',
   vesselConversation:[],vesselReady:false,
@@ -5550,6 +5550,8 @@ function buildView(){
   if(S.showPatterns)return buildPatternsView()+fb;
   if(S.view==='entry')return buildEntryFrame()+fb;
   if(S.view==='login')return buildLogin()+overlay+fb;
+  if(S.view==='reset-request')return buildResetRequest()+fb;
+  if(S.view==='reset-confirm')return buildResetConfirm()+fb;
   if(S.view==='birth')return buildBirthForm()+fb;
   if(S.view==='home')return buildHome()+overlay+fb;
   if(S.view==='new')return buildNew()+overlay+fb;
@@ -5790,7 +5792,7 @@ function buildLogin(){
         '</button>'+
       '</div>'+
 
-      // Toggle
+      // Toggle + Forgot password
       '<div style="text-align:center;">'+
         '<span style="font-family:\'IM Fell English\',serif;font-size:13px;color:#8a6830;font-style:italic;">'+
           (isLogin?'No account yet? ':'Already have an account? ')+
@@ -5800,11 +5802,120 @@ function buildLogin(){
           (isLogin?'Create one':'Sign in')+
         '</button>'+
       '</div>'+
+      (isLogin?
+        '<div style="text-align:center;margin-top:12px;">'+
+          '<button onclick="S.view=\'reset-request\';S.authError=\'\';render()"'+
+            ' style="background:none;border:none;font-family:\'IM Fell English\',serif;font-size:12px;color:#a08848;font-style:italic;cursor:pointer;text-decoration:underline;">'+
+            'Forgot password?'+
+          '</button>'+
+        '</div>'
+      :'')+
 
     '</div>'+
   '</div>';
 }
 
+
+// ── Reset request view ─────────────────────────────────────────────────────────
+function buildResetRequest(){
+  return '<div class="page-login" style="min-height:100vh;display:flex;align-items:center;justify-content:center;padding:24px;position:relative;background:linear-gradient(180deg,#f8f4ec 0%,#f4eee2 22%,#ede3cc 40%,#dfd0a8 52%,#cfc098 62%,#bfad88 74%,#b0a070 86%,#a09060 100%);">'+
+    daliSceneSVG()+
+    '<div style="width:100%;max-width:420px;position:relative;z-index:3;">'+
+      '<div style="text-align:center;margin-bottom:32px;">'+
+        '<div style="display:flex;justify-content:center;margin-bottom:14px;">'+mandalaSigil()+'</div>'+
+        '<div class="app-title" style="margin-bottom:4px;">MANDALA</div>'+
+        '<div style="font-family:\'IM Fell English\',serif;font-size:12px;letter-spacing:3px;color:#8a6830;font-style:italic;">Restore Access</div>'+
+      '</div>'+
+      divider('✦')+
+      '<div class="parchment-panel" style="margin-bottom:20px;">'+
+        '<div style="font-family:\'Cinzel\',serif;font-size:9px;letter-spacing:4px;color:#a8844a;text-align:center;margin-bottom:16px;text-transform:uppercase;">Reset Password</div>'+
+        '<div style="font-family:\'IM Fell English\',serif;font-size:13px;color:#7a5828;font-style:italic;text-align:center;margin-bottom:20px;line-height:1.6;">'+
+          'Enter your email and we\'ll send a link to reset your password.'+
+        '</div>'+
+        '<div style="margin-bottom:16px;">'+
+          '<div style="font-family:\'Cinzel\',serif;font-size:8px;letter-spacing:3px;color:#a8844a;margin-bottom:8px;text-transform:uppercase;">Email</div>'+
+          '<input id="reset-email" type="email" placeholder="your@email.com" value="'+esc(S.authEmail)+'"'+
+            ' oninput="S.authEmail=this.value"'+
+            ' onkeydown="if(event.key===\'Enter\')doResetRequest()"'+
+            ' style="width:100%;padding:12px 16px;font-family:\'Cormorant Garamond\',serif;font-size:15px;color:#8a6830;background:transparent;border:1px solid #c8a86066;border-radius:2px;outline:none;"/>'+
+        '</div>'+
+        (S.authError?'<div style="font-family:\'IM Fell English\',serif;font-size:13px;color:'+(S.authError.startsWith('✓')?'#2a6830':'#8b2635')+';font-style:italic;margin:12px 0;text-align:center;">'+esc(S.authError)+'</div>':'')+
+        divider('◈')+
+        '<button class="btn btn-crimson btn-wide" onclick="doResetRequest()" style="margin-top:4px;">'+
+          (S.authLoading?loadingSpinner(''):'Send Reset Link')+
+        '</button>'+
+      '</div>'+
+      '<div style="text-align:center;">'+
+        '<button onclick="S.view=\'login\';S.authError=\'\';render()"'+
+          ' style="background:none;border:none;font-family:\'IM Fell English\',serif;font-size:13px;color:#a08848;font-style:italic;cursor:pointer;text-decoration:underline;">'+
+          '← Back to Sign In'+
+        '</button>'+
+      '</div>'+
+    '</div>'+
+  '</div>';
+}
+
+// ── Reset confirm view ─────────────────────────────────────────────────────────
+function buildResetConfirm(){
+  return '<div class="page-login" style="min-height:100vh;display:flex;align-items:center;justify-content:center;padding:24px;position:relative;background:linear-gradient(180deg,#f8f4ec 0%,#f4eee2 22%,#ede3cc 40%,#dfd0a8 52%,#cfc098 62%,#bfad88 74%,#b0a070 86%,#a09060 100%);">'+
+    daliSceneSVG()+
+    '<div style="width:100%;max-width:420px;position:relative;z-index:3;">'+
+      '<div style="text-align:center;margin-bottom:32px;">'+
+        '<div style="display:flex;justify-content:center;margin-bottom:14px;">'+mandalaSigil()+'</div>'+
+        '<div class="app-title" style="margin-bottom:4px;">MANDALA</div>'+
+        '<div style="font-family:\'IM Fell English\',serif;font-size:12px;letter-spacing:3px;color:#8a6830;font-style:italic;">New Password</div>'+
+      '</div>'+
+      divider('✦')+
+      '<div class="parchment-panel" style="margin-bottom:20px;">'+
+        '<div style="font-family:\'Cinzel\',serif;font-size:9px;letter-spacing:4px;color:#a8844a;text-align:center;margin-bottom:16px;text-transform:uppercase;">Set New Password</div>'+
+        '<div style="margin-bottom:16px;">'+
+          '<div style="font-family:\'Cinzel\',serif;font-size:8px;letter-spacing:3px;color:#a8844a;margin-bottom:8px;text-transform:uppercase;">New Password</div>'+
+          '<input id="reset-new-password" type="password" placeholder="At least 6 characters"'+
+            ' oninput="S.authPassword=this.value"'+
+            ' onkeydown="if(event.key===\'Enter\')doResetConfirm()"'+
+            ' style="width:100%;padding:12px 16px;font-family:\'Cormorant Garamond\',serif;font-size:15px;color:#8a6830;background:transparent;border:1px solid #c8a86066;border-radius:2px;outline:none;"/>'+
+        '</div>'+
+        (S.authError?'<div style="font-family:\'IM Fell English\',serif;font-size:13px;color:#8b2635;font-style:italic;margin:12px 0;text-align:center;">'+esc(S.authError)+'</div>':'')+
+        divider('◈')+
+        '<button class="btn btn-crimson btn-wide" onclick="doResetConfirm()" style="margin-top:4px;">'+
+          (S.authLoading?loadingSpinner(''):'Set New Password')+
+        '</button>'+
+      '</div>'+
+    '</div>'+
+  '</div>';
+}
+
+// ── Reset actions ───────────────────────────────────────────────────────────────
+async function doResetRequest(){
+  if(!S.authEmail.trim()){S.authError='Please enter your email';render();return;}
+  S.authLoading=true;S.authError='';render();
+  try{
+    await apiCall('/auth/reset-request','POST',{email:S.authEmail.trim()},false);
+    S.authError='✓ If that email exists, a reset link is on its way.';
+  }catch(e){
+    S.authError=e.message||'Request failed — please try again';
+  }
+  S.authLoading=false;render();
+}
+
+async function doResetConfirm(){
+  if(!S.authPassword||S.authPassword.length<6){S.authError='Password must be at least 6 characters';render();return;}
+  const token=S.resetToken;
+  if(!token){S.authError='Invalid reset link';render();return;}
+  S.authLoading=true;S.authError='';render();
+  try{
+    const data=await apiCall('/auth/reset-confirm','POST',{token,password:S.authPassword},false);
+    if(data.token){
+      setAuth(data.token,data.email||'');
+      S.view='home';S.authError='';S.authPassword='';S.resetToken='';
+      render();
+      await loadDreamsFromServer().catch(()=>{});
+    }
+  }catch(e){
+    S.authError=e.message||'Reset failed — link may have expired';
+  }
+  S.authLoading=false;render();
+}
 
 // ── Home ───────────────────────────────────────────────────────────────────────
 // ── Entry type configuration ─────────────────────────────────────────────────
@@ -6856,6 +6967,17 @@ function bindEvents(){
 
 // ── Init ───────────────────────────────────────────────────────────────────────
 async function init(){
+  // Check for password reset link (?reset=TOKEN)
+  const resetParam = new URLSearchParams(window.location.search).get('reset');
+  if(resetParam){
+    history.replaceState(null,'',window.location.pathname); // clean URL
+    S.resetToken = resetParam;
+    S.view = 'reset-confirm';
+    S.authPassword = '';
+    render();
+    return;
+  }
+
   // Show home immediately — no login gate
   S.view = 'home';
   S.isGuest = !getToken();
