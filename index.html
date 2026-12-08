@@ -1822,7 +1822,7 @@ function alchTransition(stage){
 }
 
 // Loading spinner — warm alchemical
-function loadingSpinner(msg='Descending into the depths…'){
+function loadingSpinner(msg='Working…'){
   return`<div class="alch-loading">
     <div style="position:relative;width:64px;height:64px;">
       <svg width="64" height="64" viewBox="0 0 64 64" style="position:absolute;top:0;left:0;animation:alchSpin 6s linear infinite;">
@@ -3806,7 +3806,7 @@ function buildTemporalConversationPanel(){
 
   if(loading){
     convHTML+='<div style="display:flex;align-items:center;gap:8px;padding:12px 0;opacity:0.6;">'+
-      loadingSpinner('Reading the season…')+
+      loadingSpinner('Reading…')+
     '</div>';
   }
 
@@ -3829,7 +3829,7 @@ function buildTemporalConversationPanel(){
       // Loading state (shown even with no conv)
       (loading&&!hasConv?
         '<div style="display:flex;align-items:center;justify-content:center;gap:8px;padding:12px 0;opacity:0.6;">'+
-          loadingSpinner('Reading the season…')+
+          loadingSpinner('Reading…')+
         '</div>':'')+
       // Error state (shown when no conv)
       (err&&!hasConv?
@@ -6544,7 +6544,7 @@ function buildIntegStage(dream,hasText,curText){
 
     ${divider('🜂')}
     <div class="parchment-panel" style="min-height:120px;">
-      ${S.loading?loadingSpinner('The spirit descends into the body…'):
+      ${S.loading?loadingSpinner('Working…'):
         `<div style="text-align:center;padding:30px 0;font-family:'IM Fell English',serif;font-size:14px;color:#c8a86066;font-style:italic;">
           ${hasSelection?'Invoke Jung to illuminate your chosen path…':'Select your vessels above, then invoke Jung…'}
         </div>`}
@@ -6557,7 +6557,7 @@ function buildIntegStage(dream,hasText,curText){
   `:`
     <!-- Integration revealed -->
     <div class="parchment-panel" style="margin-bottom:16px;">
-      ${S.loading?loadingSpinner('The spirit descends into the body…'):
+      ${S.loading?loadingSpinner('Working…'):
         `<div style="font-family:'Cormorant Garamond',serif;font-size:16px;line-height:1.95;color:#3a2810;white-space:pre-wrap;">${esc(curText)}</div>`}
     </div>
     ${!S.loading?`
