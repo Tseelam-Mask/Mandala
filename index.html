@@ -5754,7 +5754,7 @@ function buildLogin(){
         // Email
         '<div style="margin-bottom:16px;">'+
           '<div style="font-family:\'Cinzel\',serif;font-size:8px;letter-spacing:3px;color:#a8844a;margin-bottom:8px;text-transform:uppercase;">Email</div>'+
-          '<input id="auth-email" type="email" placeholder="your@email.com" value="'+esc(S.authEmail)+'"'+
+          '<input id="auth-email" type="text" inputmode="email" autocomplete="email" placeholder="your@email.com" value="'+esc(S.authEmail)+'"'+
             ' oninput="S.authEmail=this.value"'+
             ' onkeydown="handleAuthKey(event)"'+
             ' style="width:100%;padding:12px 16px;font-family:\'Cormorant Garamond\',serif;font-size:15px;color:#8a6830;background:transparent;border:1px solid #c8a86066;border-radius:2px;outline:none;"/>'+
@@ -5837,7 +5837,7 @@ function buildResetRequest(){
         '</div>'+
         '<div style="margin-bottom:16px;">'+
           '<div style="font-family:\'Cinzel\',serif;font-size:8px;letter-spacing:3px;color:#a8844a;margin-bottom:8px;text-transform:uppercase;">Email</div>'+
-          '<input id="reset-email" type="email" placeholder="your@email.com" value="'+esc(S.authEmail)+'"'+
+          '<input id="reset-email" type="text" inputmode="email" autocomplete="email" placeholder="your@email.com" value="'+esc(S.authEmail)+'"'+
             ' oninput="S.authEmail=this.value"'+
             ' onkeydown="if(event.key===\'Enter\')doResetRequest()"'+
             ' style="width:100%;padding:12px 16px;font-family:\'Cormorant Garamond\',serif;font-size:15px;color:#8a6830;background:transparent;border:1px solid #c8a86066;border-radius:2px;outline:none;"/>'+
