@@ -1674,9 +1674,14 @@ async function mapArchive(){
   S.archiveMapProgress.done=all.length;
   S.archiveMapProgress.current='Complete';
   render();
-  // Auto-save the current map session before clearing progress indicator
-  await saveCurrentMapSession();
-  setTimeout(()=>{S.archiveMapProgress=null;render();},3000);
+  // Refresh longitudinal brief so recurring symbols + patterns update
+  _longitudinalBrief=null;
+  _longitudinalBriefAt=0;
+  try{
+    const fresh=await fetchLongitudinalBrief();
+    if(fresh)S.longitudinalBrief=fresh;
+  }catch(e){}
+  setTimeout(()=>{S.archiveMapProgress=null;render();},1500);
 }
 
 async function generateText(stageId){
