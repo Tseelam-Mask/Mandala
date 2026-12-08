@@ -1,4 +1,4 @@
-const CACHE = 'mandala-v1796695565';
+const CACHE = 'mandala-v1796697229';
 const STATIC = [
   '/Mandala/',
   '/Mandala/index.html'
