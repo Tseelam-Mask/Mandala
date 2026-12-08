@@ -1674,14 +1674,17 @@ async function mapArchive(){
   S.archiveMapProgress.done=all.length;
   S.archiveMapProgress.current='Complete';
   render();
-  // Refresh longitudinal brief so recurring symbols + patterns update
+  // Index new symbols on the server, then refresh the longitudinal brief
+  S.archiveMapProgress.current='Updating patterns…';
+  render();
+  try{ await apiCall('/api/symbols/populate','POST',{}); }catch(e){ console.warn('[Archive] Symbol populate failed:',e.message); }
   _longitudinalBrief=null;
   _longitudinalBriefAt=0;
   try{
     const fresh=await fetchLongitudinalBrief();
     if(fresh)S.longitudinalBrief=fresh;
   }catch(e){}
-  setTimeout(()=>{S.archiveMapProgress=null;render();},1500);
+  setTimeout(()=>{S.archiveMapProgress=null;render();},1000);
 }
 
 async function generateText(stageId){
