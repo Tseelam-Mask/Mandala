@@ -1412,10 +1412,16 @@ async function apiCall(path,method,body,auth=true,redirectOnExpiry=false){
   if(auth)headers['Authorization']='Bearer '+getToken();
   const res=await fetch(BASE+path,{method:method||'GET',headers,body:body?JSON.stringify(body):undefined});
   if(res.status===401){
-    clearAuth();
-    S.isGuest=true;
-    if(redirectOnExpiry){S.view='login';render();}
-    throw new Error('Session expired');
+    // Only treat as session expiry if this was an authenticated request
+    // (not a login/signup call which legitimately returns 401 for bad credentials)
+    const data=await res.json().catch(()=>({}));
+    if(auth){
+      clearAuth();
+      S.isGuest=true;
+      if(redirectOnExpiry){S.view='login';render();}
+      throw new Error('Session expired');
+    }
+    throw new Error(data.error||'Invalid credentials');
   }
   const data=await res.json();
   if(!res.ok)throw new Error(data.error||'Server error');
