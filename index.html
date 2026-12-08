@@ -4499,55 +4499,61 @@ function buildPatternsConversationPanel(){
   if(!hasEntries){return '';}
   const pr=loadPatternsRecord();
   const activeId=S.activeMapSessionId;
+
+  // Last session note — shown only when starting fresh
+  const lastSessionNote=(!activeId&&conv.length===0&&pr&&pr.what_was_named)?
+    '<div style="font-family:\'IM Fell English\',serif;font-size:12px;font-style:italic;color:#8a683066;margin-bottom:16px;">'+
+      'Last time: '+esc(pr.what_was_named)+
+      (pr.open_questions&&pr.open_questions.length?'<br><span style="font-size:11px;">Open: '+esc(pr.open_questions[0])+'</span>':'')+
+    '</div>':
+    '';
+
   return '<div>'+
-    // Session header
-    '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;">'+
-      '<div style="font-family:\'Cinzel\',serif;font-size:9px;letter-spacing:4px;color:#a8844a;text-transform:uppercase;">'+
-        (activeId?'Continuing Pattern Reading':'Pattern Reading')+
-      '</div>'+
-      (conv.length>0&&!activeId?'<button onclick="startNewMapSession()" style="background:none;border:none;font-family:\'Cinzel\',serif;font-size:7px;letter-spacing:1px;color:#a8844a44;cursor:pointer;">↺ New session</button>':'')+
+    // Section label + new session button
+    '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:16px;">'+
+      '<div style="font-family:\'Cinzel\',serif;font-size:8px;letter-spacing:3px;color:#a8844a;text-transform:uppercase;">Conversation</div>'+
+      (conv.length>0?'<button onclick="startNewMapSession()" style="background:none;border:none;font-family:\'Cinzel\',serif;font-size:7.5px;letter-spacing:1px;color:#a8844a55;cursor:pointer;padding:0;">↺ Start fresh</button>':'')+
     '</div>'+
-    // Session list (past readings)
+    // Past sessions — compact list
     buildSessionListPanel()+
-    // Prior session record chip — only shown when no active session id (i.e. a fresh local session)
-    (!activeId&&pr?'<div style="background:rgba(200,168,64,0.06);border:1px solid #c8a84020;border-radius:1px;padding:10px 14px;margin-bottom:14px;">'+
-      '<div style="font-family:\'Cinzel\',serif;font-size:7px;letter-spacing:2px;color:#a8844a;margin-bottom:4px;">LAST SESSION · '+esc(pr.date||'')+'</div>'+
-      '<div style="font-family:\'IM Fell English\',serif;font-size:12px;color:#6a4820;font-style:italic;">'+esc(pr.what_was_named||'')+'</div>'+
-      (pr.open_questions&&pr.open_questions.length?'<div style="font-family:\'Cinzel\',serif;font-size:7px;color:#a8844a66;margin-top:4px;">Open: '+esc(pr.open_questions[0])+'</div>':'')+'</div>':'') +
+    lastSessionNote+
     // Conversation turns
-    '<div class="parchment-panel" style="padding:20px;min-height:120px;">'+
+    '<div class="parchment-panel" style="padding:20px 22px;min-height:100px;">'+
       (conv.length===0?
-        '<div style="text-align:center;padding:30px 0;">'+
+        '<div style="text-align:center;padding:24px 0;">'+
           (S.patternsConvLoading?
-            '<div>'+loadingSpinner('Jung is reading the pattern-field…')+'</div>':
-            '<div style="font-family:\'IM Fell English\',serif;font-size:14px;color:#8a6830;font-style:italic;margin-bottom:8px;">Jung has not yet read the pattern-field.</div>'+
-            '<div style="font-family:\'Cinzel\',serif;font-size:7px;letter-spacing:1.5px;color:#a8844a55;margin-bottom:20px;">He will open with what the psyche has been building across time — not one entry, but the whole arc.</div>'+
-            (S.patternsError?'<div style="font-family:\'Cinzel\',serif;font-size:8px;color:#8b2635;margin-bottom:14px;letter-spacing:1px;">'+esc(S.patternsError)+'</div>':'')+
-            '<button class="btn btn-crimson" onclick="S.patternsError=null;invokePatternsJung()">Read the Pattern-Field →</button>'
+            loadingSpinner('Reading your entries…'):
+            '<div style="font-family:\'IM Fell English\',serif;font-size:14px;color:#8a6830;font-style:italic;margin-bottom:16px;">What has been building across all your entries?</div>'+
+            (S.patternsError?'<div style="font-family:\'Cormorant Garamond\',serif;font-size:12px;color:#8b2635;margin-bottom:12px;">'+esc(S.patternsError)+'</div>':'')+
+            '<button class="btn btn-crimson" onclick="S.patternsError=null;invokePatternsJung()">Begin →</button>'
           )+
         '</div>':
         conv.map(function(t){
           if(t.role==='summary'){
-            return '<div style="text-align:center;padding:10px 0 14px;margin-bottom:4px;">'+
-              '<div style="display:inline-block;border:1px solid #c8a84025;padding:6px 18px;border-radius:1px;">'+
-              '<span style="font-family:\'Cinzel\',serif;font-size:6.5px;letter-spacing:2px;color:#a8844a55;">✦ earlier exchanges distilled ✦</span>'+
-              '</div></div>';
+            return '<div style="text-align:center;padding:8px 0 14px;">'+
+              '<span style="font-family:\'Cinzel\',serif;font-size:7px;letter-spacing:2px;color:#a8844a33;">· · ·</span>'+
+            '</div>';
           }
           const isJung=t.role==='jung';
-          return '<div style="margin-bottom:18px;">'+
-            '<div style="font-family:\'Cinzel\',serif;font-size:7px;letter-spacing:2px;color:'+(isJung?'#8a6830':'#a8844a')+';margin-bottom:6px;">'+(isJung?'JUNG':'YOU')+'</div>'+
-            '<div style="font-family:\''+(isJung?'Space Mono':'Cormorant Garamond')+'\''+(isJung?'':',serif')+';font-size:'+(isJung?'12.5':'14')+'px;line-height:1.85;color:'+(isJung?'#8a6830':'#3a2810')+';letter-spacing:'+(isJung?'-0.2':'0')+'px; white-space:pre-wrap;">'+esc(t.text)+'</div>'+
+          return '<div style="margin-bottom:20px;">'+
+            '<div style="font-family:\'Cinzel\',serif;font-size:7px;letter-spacing:2px;color:'+(isJung?'#8a6830aa':'#a8844a88')+';margin-bottom:7px;">'+(isJung?'MANDALA':'YOU')+'</div>'+
+            '<div style="font-family:\'Cormorant Garamond\',serif;font-size:'+(isJung?'14':'14')+'px;line-height:1.9;color:'+(isJung?'#4a2e10':'#3a2810')+';white-space:pre-wrap;">'+esc(t.text)+'</div>'+
           '</div>';
-        }).join('<div style="height:1px;background:#c8a84015;margin:4px 0 18px;"></div>')
+        }).join('<div style="height:1px;background:#c8a84012;margin:0 0 18px;"></div>')
       )+
-      (S.patternsConvLoading?'<div style="padding:12px 0;">'+loadingSpinner('Jung is reading the pattern-field…')+'</div>':'')+
+      (S.patternsConvLoading?'<div style="padding:8px 0;">'+loadingSpinner('Reading…')+'</div>':'')+
       '<div id="patterns-conv-bottom"></div>'+
     '</div>'+
     // Reply box
     (conv.length>0&&!S.patternsConvLoading?
-      '<div style="margin-top:12px;display:flex;gap:8px;">'+
-        '<textarea id="patterns-reply-box" placeholder="Respond to what he\'s naming in the pattern…" style="flex:1;background:rgba(255,252,242,0.18);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);border:1px solid rgba(200,175,130,0.22);border-radius:1px;padding:10px 12px;font-family:\'Cormorant Garamond\',serif;font-size:14px;color:#3a2810;resize:vertical;min-height:60px;line-height:1.6;" onkeydown="if(event.key===\'Enter\'&&(event.metaKey||event.ctrlKey))sendPatternsReply()"></textarea>'+
-        '<button onclick="sendPatternsReply()" class="btn btn-gold" style="align-self:flex-end;">↵</button>'+
+      '<div style="margin-top:10px;display:flex;gap:8px;align-items:flex-end;">'+
+        '<textarea id="patterns-reply-box" placeholder="What do you want to explore?" '+
+          'style="flex:1;background:rgba(252,248,238,0.8);border:1px solid rgba(140,105,40,0.18);border-radius:1px;'+
+          'padding:10px 14px;font-family:\'Cormorant Garamond\',serif;font-size:14px;color:#3a2810;'+
+          'resize:none;min-height:52px;line-height:1.6;outline:none;" '+
+          'onkeydown="if(event.key===\'Enter\'&&(event.metaKey||event.ctrlKey))sendPatternsReply()" '+
+          'oninput="this.style.height=\'auto\';this.style.height=this.scrollHeight+\'px\'"></textarea>'+
+        '<button onclick="sendPatternsReply()" class="btn btn-gold" style="flex-shrink:0;padding:10px 16px;">↵</button>'+
       '</div>':'')+
   '</div>';
 }
@@ -5060,138 +5066,79 @@ function buildPatternsView(){
   const entriesWithMemory=(S.dreams||[]).filter(d=>d.stages&&d.stages.memoryRecord).length;
   const totalEntries=(S.dreams||[]).length;
   const hasNatal=!!S.natalChart;
-  // Trigger field fetch on first render if natal chart available
+  // Fetch gravitational field silently in background if natal chart available — used by Oracle only
   if(hasNatal&&!S.gravitationalField&&!S.gravitationalFieldLoading){
     fetchGravitationalField();
   }
-  return '<div class="scroll-view page page-dream" style="background:linear-gradient(180deg,#f8f4ec 0%,#f4eee2 22%,#ede3cc 40%,#dfd0a8 52%,#cfc098 62%,#bfad88 74%,#b0a070 86%,#a09060 100%);">'+
-    daliSceneSVG()+
-    '<div style="position:relative;z-index:3;max-width:680px;margin:0 auto;padding:40px 24px 80px;">'+
-      // Header
-      '<div style="text-align:center;margin-bottom:28px;">'+
-        '<button onclick="S.showPatterns=false;render()" style="background:none;border:none;font-family:\'Cinzel\',serif;font-size:8px;letter-spacing:2px;color:#a8844a;cursor:pointer;margin-bottom:20px;">← Back to Mandala</button>'+
-        '<div style="font-family:\'Cinzel\',serif;font-size:9px;letter-spacing:5px;color:#a8844a;margin-bottom:8px;text-transform:uppercase;">Living Mandala</div>'+
-        '<div style="font-family:\'Cinzel Decorative\',serif;font-size:22px;color:#8a6830;letter-spacing:3px;margin-bottom:8px;">The Subconscious Map</div>'+
-        '<div style="font-family:\'IM Fell English\',serif;font-size:13px;color:#8a6830;font-style:italic;">'+entriesWithMemory+' of '+totalEntries+' entries plotted · each point is a moment your psyche spoke</div>'+
-        // Archive mapping CTA or progress
-        (S.archiveMapProgress?
-          // Progress bar
-          '<div style="margin-top:20px;max-width:320px;margin-left:auto;margin-right:auto;">'+
-            '<div style="font-family:\'Cinzel\',serif;font-size:7.5px;letter-spacing:2px;color:#a8844a;margin-bottom:8px;text-transform:uppercase;">Mapping archive…</div>'+
-            '<div style="height:2px;background:#c8a84020;border-radius:1px;margin-bottom:8px;">'+
+
+  // Recurring symbols from longitudinal brief
+  const brief=S.longitudinalBrief;
+  const recurringSyms=brief&&brief.recurringSymbols&&brief.recurringSymbols.length?brief.recurringSymbols.slice(0,12):null;
+  const archetypes=brief&&brief.archetypes&&brief.archetypes.length?brief.archetypes.slice(0,5):null;
+
+  return '<div class="scroll-view page page-dream" style="background:linear-gradient(180deg,#f8f4ec 0%,#f0e8d5 50%,#e8dcc0 100%);">'+
+    '<div style="position:relative;z-index:3;max-width:640px;margin:0 auto;padding:32px 20px 80px;">'+
+
+      // ── Header ──
+      '<div style="margin-bottom:32px;">'+
+        '<button onclick="S.showPatterns=false;render()" style="background:none;border:none;font-family:\'Cinzel\',serif;font-size:8px;letter-spacing:2px;color:#a8844a;cursor:pointer;margin-bottom:24px;display:block;">← Back</button>'+
+        '<div style="font-family:\'Cinzel Decorative\',serif;font-size:20px;color:#6a4820;letter-spacing:2px;margin-bottom:6px;">Patterns</div>'+
+        '<div style="font-family:\'IM Fell English\',serif;font-size:13px;color:#8a6830;font-style:italic;">'+
+          (entriesWithMemory===0?
+            'Your patterns will appear as you record and reflect on your entries.':
+            entriesWithMemory+' entries read across time'+(totalEntries>entriesWithMemory?' · <button onclick="mapArchive()" style="background:none;border:none;font-family:\'IM Fell English\',serif;font-size:13px;font-style:italic;color:#a8844a;cursor:pointer;text-decoration:underline;padding:0;">'+(totalEntries-entriesWithMemory)+' more waiting</button>':''))+
+        '</div>'+
+        // Archive mapping progress
+        (S.archiveMapProgress&&S.archiveMapProgress.current!=='Complete'?
+          '<div style="margin-top:12px;max-width:300px;">'+
+            '<div style="height:2px;background:#c8a84020;border-radius:1px;margin-bottom:6px;">'+
               '<div style="height:2px;border-radius:1px;background:linear-gradient(90deg,#c9a030,#8b2635);transition:width 0.4s;width:'+Math.round(S.archiveMapProgress.done/S.archiveMapProgress.total*100)+'%;"></div>'+
             '</div>'+
-            '<div style="font-family:\'IM Fell English\',serif;font-size:11px;font-style:italic;color:#8a683099;">'+
-              (S.archiveMapProgress.current==='Complete'?
-                '✦ Archive mapped — '+S.archiveMapProgress.total+' entries plotted'+(S.archiveMapProgress.failed>0?' ('+S.archiveMapProgress.failed+' skipped)':''):
-                S.archiveMapProgress.done+' / '+S.archiveMapProgress.total+' · '+esc(S.archiveMapProgress.current))+
-            '</div>'+
-          '</div>':
-          (totalEntries-entriesWithMemory>0?
-            '<div style="margin-top:16px;">'+
-              '<button onclick="mapArchive()" style="background:none;border:1px solid #c8a84040;font-family:\'Cinzel\',serif;font-size:8px;letter-spacing:2px;color:#a8844a;cursor:pointer;padding:10px 22px;border-radius:1px;text-transform:uppercase;">Plot remaining entries →</button>'+
-              '<div style="font-family:\'IM Fell English\',serif;font-size:10px;font-style:italic;color:#8a683066;margin-top:6px;">'+(totalEntries-entriesWithMemory)+' entries not yet on the map</div>'+
-            '</div>':
-            '')
-        )+
+            '<div style="font-family:\'IM Fell English\',serif;font-size:11px;font-style:italic;color:#8a683099;">Reading entries… '+S.archiveMapProgress.done+' of '+S.archiveMapProgress.total+'</div>'+
+          '</div>':'')+
       '</div>'+
-      // Symbol filter active banner
-      (S.symbolFilter?(function(){
-        const allPts=computeEntryPoints();
-        const fl=S.symbolFilter.toLowerCase();
-        const matchCount=allPts.filter(function(p){return p.entrySymbols&&p.entrySymbols.some(function(s){return s.includes(fl);});}).length;
-        return '<div style="background:rgba(200,168,64,0.08);border:1px solid rgba(200,168,64,0.25);border-radius:2px;padding:10px 16px;margin-bottom:8px;display:flex;align-items:center;justify-content:space-between;">'+
-          '<span style="font-family:\'IM Fell English\',serif;font-size:12px;font-style:italic;color:#c8a840;">'+
-            '✦ Showing entries containing <em>'+esc(S.symbolFilter)+'</em> — '+matchCount+' of '+allPts.length+' entries'+
-          '</span>'+
-          '<button onclick="setSymbolFilter(null)" style="background:none;border:none;color:#c8a84088;cursor:pointer;font-size:11px;padding:0 4px;" title="Clear filter">✕</button>'+
-        '</div>';
-      })():'')+
-      // Living mandala SVG
-      '<div style="background:rgba(14,11,8,0.96);padding:24px 16px 16px;">'+
-        '<style>.pulse-node{animation:symbolPulse 3s ease-in-out infinite;}@keyframes symbolPulse{0%,100%{opacity:0.85;}50%{opacity:1;}}</style>'+
-        buildLivingMandala()+
-        // Entry-type legend
-        '<div style="display:flex;gap:12px;justify-content:center;flex-wrap:wrap;margin-top:14px;">'+
-          ['dream:#4a6eb8','sign:#b03428','vision:#8a6428','feeling:#4a7a50','journal:#3c6450'].map(function(s){
-            const[et,col]=s.split(':');
-            return '<div style="display:flex;align-items:center;gap:4px;">'+
-              '<div style="width:7px;height:7px;border-radius:50%;background:'+col+'"></div>'+
-              '<span style="font-family:\'Cinzel\',serif;font-size:7px;letter-spacing:1.5px;color:#c8a86066;text-transform:uppercase;">'+et+'</span>'+
-            '</div>';
-          }).join('')+
-        '</div>'+
-        // Symbol filter chips — shown when longitudinal brief has recurring symbols
-        (function(){
-          const brief=S.longitudinalBrief;
-          const syms=brief&&brief.recurringSymbols&&brief.recurringSymbols.slice(0,10);
-          if(!syms||!syms.length)return'';
-          return '<div style="margin-top:18px;padding-top:14px;border-top:1px solid #c8a84018;">'+
-            '<div style="font-family:\'Cinzel\',serif;font-size:7px;letter-spacing:2px;color:#c8a84055;text-align:center;margin-bottom:10px;text-transform:uppercase;">Filter by symbol</div>'+
-            '<div style="display:flex;gap:6px;flex-wrap:wrap;justify-content:center;">'+
-              (S.symbolFilter?
-                '<button onclick="setSymbolFilter(null)" style="background:rgba(248,220,100,0.15);border:1px solid rgba(248,220,100,0.4);color:#f0c840;font-family:\'Cinzel\',serif;font-size:7px;letter-spacing:1px;padding:4px 10px;border-radius:2px;cursor:pointer;margin-bottom:2px;">✕ clear filter</button>'
-                :'')+
-              syms.map(function(s){
-                const active=S.symbolFilter&&S.symbolFilter.toLowerCase()===s.symbol.toLowerCase();
-                return '<button onclick="setSymbolFilter('+JSON.stringify(active?null:s.symbol)+')" '+
-                  'style="background:'+(active?'rgba(248,220,100,0.18)':'rgba(200,168,64,0.06)')+';'+
-                  'border:1px solid rgba(200,168,64,'+(active?'0.55':'0.18')+');'+
-                  'color:'+(active?'#f0c840':'#c8a86088')+';'+
-                  'font-family:\'IM Fell English\',serif;font-size:10px;font-style:italic;'+
-                  'padding:3px 9px;border-radius:2px;cursor:pointer;transition:all 0.2s;">'+
-                  esc(s.symbol)+(s.count>1?'<span style="font-size:8px;opacity:0.6;font-family:\'Cinzel\',serif;margin-left:3px;">×'+s.count+'</span>':'')+
-                '</button>';
-              }).join('')+
-            '</div>'+
-          '</div>';
-        })()+
-      '</div>'+
-      // Map guide (quadrant key only — no stats panel)
-      '<div style="margin-top:20px;padding:0 4px;">'+buildLivingMandalaLegend()+'</div>'+
-      // ── LAYER 1: Gravitational Field Map ──────────────────────────────────
-      (hasNatal?(
-        '<div style="margin-top:36px;">'+
-          '<div style="text-align:center;margin-bottom:20px;">'+
-            '<div style="font-family:\'Cinzel\',serif;font-size:8px;letter-spacing:4px;color:#a8844a;margin-bottom:4px;text-transform:uppercase;">Birth Chart + Current Sky</div>'+
-            '<div style="font-family:\'IM Fell English\',serif;font-size:12px;font-style:italic;color:#8a683088;">Where the planets now sit relative to where they were when you were born</div>'+
+
+      // ── Recurring themes ──
+      (recurringSyms?(
+        '<div style="margin-bottom:28px;">'+
+          '<div style="font-family:\'Cinzel\',serif;font-size:8px;letter-spacing:3px;color:#a8844a;text-transform:uppercase;margin-bottom:14px;">What keeps returning</div>'+
+          '<div style="display:flex;gap:8px;flex-wrap:wrap;">'+
+            recurringSyms.map(function(s){
+              const active=S.symbolFilter&&S.symbolFilter.toLowerCase()===s.symbol.toLowerCase();
+              return '<button onclick="setSymbolFilter('+JSON.stringify(active?null:s.symbol)+')" '+
+                'style="background:'+(active?'rgba(139,38,53,0.12)':'rgba(252,246,232,0.9)')+';'+
+                'border:1px solid rgba(139,38,53,'+(active?'0.4':'0.15')+');'+
+                'color:'+(active?'#8b2635':'#5a3818')+';'+
+                'font-family:\'IM Fell English\',serif;font-size:13px;font-style:italic;'+
+                'padding:6px 14px;border-radius:2px;cursor:pointer;transition:all 0.2s;'+
+                'box-shadow:0 1px 4px rgba(60,35,10,0.08);">'+
+                esc(s.symbol)+(s.count>1?'<span style="font-size:10px;opacity:0.5;margin-left:4px;font-style:normal;font-family:\'Cinzel\',serif;">'+s.count+'×</span>':'')+
+              '</button>';
+            }).join('')+
+            (S.symbolFilter?'<button onclick="setSymbolFilter(null)" style="background:none;border:1px solid rgba(200,168,64,0.25);color:#a8844a88;font-family:\'Cinzel\',serif;font-size:8px;letter-spacing:1px;padding:6px 12px;border-radius:2px;cursor:pointer;">✕ clear</button>':'')+
           '</div>'+
-          (S.gravitationalFieldLoading?
-            '<div style="text-align:center;padding:20px;">'+loadingSpinner('Reading the field…')+'</div>':
-            (S.gravitationalField?
-              '<div style="display:flex;gap:20px;align-items:flex-start;flex-wrap:wrap;">'+
-                '<div style="flex:0 0 auto;width:100%;max-width:340px;margin:0 auto;">'+
-                  '<div style="background:rgba(8,6,14,0.97);padding:16px;">'+
-                    buildGravitationalFieldMap()+
-                    '<div style="margin-top:10px;display:flex;gap:14px;flex-wrap:wrap;justify-content:center;">'+
-                      '<div style="display:flex;align-items:center;gap:5px;"><span style="font-family:serif;font-size:10px;color:rgba(200,168,64,0.6);">◎</span><span style="font-family:\'Cinzel\',serif;font-size:6.5px;letter-spacing:1px;color:rgba(200,168,64,0.4);">Birth position</span></div>'+
-                      '<div style="display:flex;align-items:center;gap:5px;"><span style="font-family:serif;font-size:10px;color:rgba(200,168,64,0.4);">○</span><span style="font-family:\'Cinzel\',serif;font-size:6.5px;letter-spacing:1px;color:rgba(200,168,64,0.4);">Today\'s position</span></div>'+
-                      '<div style="display:flex;align-items:center;gap:5px;"><div style="width:12px;height:2px;background:linear-gradient(90deg,rgba(200,80,60,0.5),rgba(180,100,40,0.6));border-radius:1px;"></div><span style="font-family:\'Cinzel\',serif;font-size:6.5px;letter-spacing:1px;color:rgba(200,168,64,0.4);">Active influence</span></div>'+
-                    '</div>'+
-                  '</div>'+
-                '</div>'+
-                '<div style="flex:1;min-width:220px;">'+
-                  buildTransitComplexCrossRef()+
-                '</div>'+
-              '</div>':
-              '<div style="text-align:center;padding:20px 0;">'+
-                '<div style="font-family:\'IM Fell English\',serif;font-size:13px;font-style:italic;color:#8a683066;">Birth data needed for this section.</div>'+
-                '<button onclick="S.showPatterns=false;S.view=\'birth\';render()" style="margin-top:12px;background:none;border:1px solid #c8a84040;font-family:\'Cinzel\',serif;font-size:7.5px;letter-spacing:2px;color:#a8844a;cursor:pointer;padding:8px 18px;border-radius:1px;text-transform:uppercase;">Enter Birth Data →</button>'+
-              '</div>'
-            )
-          )+
+        '</div>'
+      ):(entriesWithMemory>=3?'':''/* nothing until there are patterns */))+
+
+      // ── Figures that have appeared ──
+      (archetypes&&archetypes.length?(
+        '<div style="margin-bottom:28px;">'+
+          '<div style="font-family:\'Cinzel\',serif;font-size:8px;letter-spacing:3px;color:#a8844a;text-transform:uppercase;margin-bottom:14px;">Figures that have appeared</div>'+
+          '<div style="display:flex;gap:8px;flex-wrap:wrap;">'+
+            archetypes.map(function(a){
+              return '<div style="background:rgba(252,246,232,0.9);border:1px solid rgba(100,70,30,0.12);padding:6px 14px;border-radius:2px;'+
+                'font-family:\'IM Fell English\',serif;font-size:13px;font-style:italic;color:#5a3818;'+
+                'box-shadow:0 1px 4px rgba(60,35,10,0.06);">'+
+                esc(a.name)+(a.count>1?'<span style="font-size:10px;opacity:0.5;margin-left:4px;font-style:normal;font-family:\'Cinzel\',serif;">'+a.count+'×</span>':'')+
+              '</div>';
+            }).join('')+
+          '</div>'+
         '</div>'
       ):'')+
-      // ── LAYER 3: Temporal Guidance ─────────────────────────────────────────
-      (S.gravitationalField&&hasNatal?(
-        '<div style="margin-top:36px;">'+buildTemporalGuidance()+'</div>'
-      ):'')+
-      // ── LAYER 3b: Temporal Jung Reading ───────────────────────────────────────
-      (S.gravitationalField&&hasNatal?(
-        '<div style="margin-top:36px;">'+buildTemporalConversationPanel()+'</div>'
-      ):'')+
-      // Patterns conversation — analytic session with full longitudinal context (Layer 2)
-      '<div style="margin-top:36px;">'+buildPatternsConversationPanel()+'</div>'+
+
+      // ── Conversation — the main experience ──
+      buildPatternsConversationPanel()+
+
     '</div>'+
   '</div>';
 }
