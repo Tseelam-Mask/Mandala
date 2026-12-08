@@ -727,6 +727,7 @@ function completedStages(d){
   if((d.stages.conversation||[]).length>0)r.push('analyze');
   if(d.stages.integrate?.trim())r.push('integrate');
   if(d.stages.individuate?.trim())r.push('individuate');
+  if(d.stages.symbol)r.push('symbol');
   return r;
 }
 function completedPhases(d){
@@ -1613,7 +1614,7 @@ async function extractMemoryRecord(){
     // Send lineage connections to server for family accumulation (fire-and-forget)
     if(parsed.symbolic_lineage_connections?.length){
       fetch(BASE+'/api/symbols/lineage',{method:'POST',
-        headers:{'Content-Type':'application/json','Authorization':'Bearer '+S.token},
+        headers:{'Content-Type':'application/json','Authorization':'Bearer '+getToken()},
         body:JSON.stringify({lineageConnections:parsed.symbolic_lineage_connections})
       }).then(r=>r.ok&&r.json()).then(res=>{
         if(res?.symbolFamilies){
@@ -1657,7 +1658,7 @@ async function mapArchive(){
       // Send lineage connections for family accumulation (fire-and-forget)
       if(parsed.symbolic_lineage_connections?.length){
         fetch(BASE+'/api/symbols/lineage',{method:'POST',
-          headers:{'Content-Type':'application/json','Authorization':'Bearer '+S.token},
+          headers:{'Content-Type':'application/json','Authorization':'Bearer '+getToken()},
           body:JSON.stringify({lineageConnections:parsed.symbolic_lineage_connections})
         }).then(r=>r.ok&&r.json()).then(res=>{
           if(res?.symbolFamilies&&_longitudinalBrief)_longitudinalBrief.symbolFamilies=res.symbolFamilies;
@@ -1703,7 +1704,7 @@ async function generateSymbol(){
   const dream=getDream();if(!dream)return;S.symbolLoading=true;S.generatedSvg=null;render();
   const conv=(dream.stages.conversation||[]).map(_t=>`${_t.role==='jung'?'Jung':'Dreamer'}: ${_t.text}`).join('\n\n');
   const SYS=`You are a master sacred artist synthesizing five traditions into SVG mandalas. DENSE, RICHLY LAYERED, minimum 60 SVG elements. Respond with ONLY raw SVG starting with <svg. No explanation. No markdown.`;
-  const prosvgLabel2=({dream:'Dream',sign:'Synchronicity',vision:'Vision',feeling:'Feeling',journal:'Waking Journal'})[dream.entryType||'dream']||'Entry';
+  const svgLabel2=({dream:'Dream',sign:'Synchronicity',vision:'Vision',feeling:'Feeling',journal:'Waking Journal'})[dream.entryType||'dream']||'Entry';
   const prompt=`${svgLabel2}: "${dream.stages.journal}"\nDialogue:\n${conv}\nJung's mandala vision:\n${dream.stages.individuate}\n\nCreate a DENSELY LAYERED sacred mandala SVG. ALL FIVE: Alchemical, Hermetic, Mandala, Renaissance, Pure Psyche.\n\nMANDATORY ZONES (center 200,200):\nZONE 1 BORDER (r=185-195): Renaissance illuminated border, 8 ornamental nodes, dream inscription as text.\nZONE 2 OUTER (r=155-180): Ouroboros/serpent path, 8 planetary glyphs ☉☽♄♃♂♀☿ at spoke ends, 8 lotus petal ellipses.\nZONE 3 MIDDLE (r=110-150): 8 radial spokes, vesica piscis at 4 cardinal ends, 4 Jungian symbols at diagonals, pentagram.\nZONE 4 INNER (r=60-105): Rings at r=65,80,95, 8 diamond lozenges, golden spiral arcs, hexagram from two triangles.\nZONE 5 CENTER (r=0-55): Bindu r=8, dream archetype 5+ elements, radial gradient, Hermetic axis.\n\nGLOBAL: viewBox="0 0 400 400" width="400" height="400". Background rect warm dark (NOT pure black — use #1a1008 or similar warm dark). Color palette: warm jewel tones — deep cobalt, crimson, gold, verdigris, amber — like an illuminated manuscript. Stroke weights 0.3-2.5, opacity layers. SVG primitives ONLY. NO foreignObject NO image NO script. Minimum 60 elements.`;
   try{const r=await callClaude(SYS,[{role:'user',content:prompt}],4000);S.generatedSvg=r.trim().replace(/^```[a-z]*\n?/,'').replace(/\n?```$/,'').trim();}
   catch(e){alert('Error: '+e.message);}
@@ -1980,18 +1981,6 @@ async function generateAffirmations(dreamId){
   S.loading=false;render();
 }
 
-async function generateCivStory(dreamId){
-  const dream=getDream(dreamId);if(!dream)return;
-  if(S.civStory)return; // already generated
-  const conv=(dream.stages.conversation||[]).map(_t=>(_t.role==='jung'?'Jung':'Dreamer')+': '+_t.text).join('\n\n');
-  S.loading=true;render();
-  try{
-    const ivLabel=({dream:'Dream',sign:'Synchronicity',vision:'Vision',feeling:'Feeling',journal:'Waking Journal'})[dream.entryType||'dream']||'Entry';
-  const prompt=ivLabel+': "'+dream.stages.journal+'"\n\nJungian dialogue:\n'+conv+'\n\nIndividuate vision:\n'+dream.stages.individuate+'\n\nAs Jung, select the most resonant ancient civilization for this dream\'s dominant archetype (choose from: Vedic India, Ancient Egypt, Classical Greece, Hermetic Alexandria, Medieval Alchemy, Celtic, Sufi Persia, Mayan, Japanese Zen, Norse). Write a short mythic story (200-250 words) from that civilization that mirrors the psychological journey in this dream. The story should:\n- Be set in that civilization with authentic imagery\n- Mirror the dream\'s core archetypal movement (shadow encounter, anima/animus, Self emergence, etc.)\n- End with the same insight the dreamer needs now\n- Be written as sacred narrative, not explanation\nBegin with the civilization name on its own line, then the story.';
-    S.civStory=await callClaude(JUNG_BREAKDOWN_SYS(),[{role:'user',content:prompt}],600);
-  }catch(e){console.error('beginDescent error:',e);alert('Could not reach Jung — '+e.message+'. Please check your connection.');}
-  S.loading=false;render();
-}
 
 // ── Tour functions ─────────────────────────────────────────────────────────
 const TOUR_STEPS=[
@@ -2608,7 +2597,7 @@ async function saveJournalToMemory(dreamId){
     // Send lineage connections for family accumulation (fire-and-forget)
     if(parsed.symbolic_lineage_connections&&parsed.symbolic_lineage_connections.length){
       fetch(BASE+'/api/symbols/lineage',{method:'POST',
-        headers:{'Content-Type':'application/json','Authorization':'Bearer '+S.token},
+        headers:{'Content-Type':'application/json','Authorization':'Bearer '+getToken()},
         body:JSON.stringify({lineageConnections:parsed.symbolic_lineage_connections})
       }).then(function(r){return r.ok&&r.json();}).then(function(res){
         if(res&&res.symbolFamilies&&_longitudinalBrief)_longitudinalBrief.symbolFamilies=res.symbolFamilies;
