@@ -1654,7 +1654,10 @@ async function mapArchive(){
       const parsed=JSON.parse(cleaned);
       parsed.entry_id=d.id;
       parsed.entry_type=entryType;
-      updateDream(d.id,e=>({...e,stages:{...e.stages,memoryRecord:parsed}}));
+      // Update locally and await server sync before next entry
+      S.dreams=S.dreams.map(e=>e.id===d.id?{...e,stages:{...e.stages,memoryRecord:parsed}}:e);
+      saveDreamsToStorage();
+      await syncDreamToServer({...d,stages:{...d.stages,memoryRecord:parsed}});
       // Send lineage connections for family accumulation (fire-and-forget)
       if(parsed.symbolic_lineage_connections?.length){
         fetch(BASE+'/api/symbols/lineage',{method:'POST',
@@ -1691,12 +1694,15 @@ async function mapArchive(){
       });
       clearTimeout(tid);
     }catch(e){ console.warn('[Archive] Symbol populate failed:',e.message); }
+    // Reload dreams from server so the count reflects what's actually saved
+    try{ await loadDreamsFromServer(); }catch(e){}
     _longitudinalBrief=null;
     _longitudinalBriefAt=0;
     try{
       const fresh=await fetchLongitudinalBrief();
-      if(fresh){S.longitudinalBrief=fresh;render();}
+      if(fresh){S.longitudinalBrief=fresh;}
     }catch(e){}
+    render();
   })();
 }
 
