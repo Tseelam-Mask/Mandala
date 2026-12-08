@@ -5891,10 +5891,16 @@ function buildResetConfirm(){
 // ── Reset actions ───────────────────────────────────────────────────────────────
 async function doResetRequest(){
   if(!S.authEmail.trim()){S.authError='Please enter your email';render();return;}
-  S.authLoading=true;S.authError='';render();
+  S.authLoading=true;S.authError='';S.resetUrl='';render();
   try{
-    await apiCall('/auth/reset-request','POST',{email:S.authEmail.trim()},false);
-    S.authError='✓ If that email exists, a reset link is on its way.';
+    const data=await apiCall('/auth/reset-request','POST',{email:S.authEmail.trim()},false);
+    if(data.resetUrl){
+      // Dev mode: no email provider, navigate directly
+      const token=new URL(data.resetUrl).searchParams.get('reset');
+      if(token){S.resetToken=token;S.view='reset-confirm';S.authPassword='';S.authError='';}
+    }else{
+      S.authError='✓ Check your email for a reset link.';
+    }
   }catch(e){
     S.authError=e.message||'Request failed — please try again';
   }
