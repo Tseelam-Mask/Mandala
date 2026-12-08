@@ -1675,16 +1675,29 @@ async function mapArchive(){
   S.archiveMapProgress.current='Complete';
   render();
   // Index new symbols on the server, then refresh the longitudinal brief
-  S.archiveMapProgress.current='Updating patterns…';
+  // Don't block UI on symbol indexing — clear progress immediately, run in background
+  S.archiveMapProgress=null;
   render();
-  try{ await apiCall('/api/symbols/populate','POST',{}); }catch(e){ console.warn('[Archive] Symbol populate failed:',e.message); }
-  _longitudinalBrief=null;
-  _longitudinalBriefAt=0;
-  try{
-    const fresh=await fetchLongitudinalBrief();
-    if(fresh)S.longitudinalBrief=fresh;
-  }catch(e){}
-  setTimeout(()=>{S.archiveMapProgress=null;render();},1000);
+  // Fire-and-forget: index symbols then refresh patterns
+  (async()=>{
+    try{
+      // Timeout after 90s so it doesn't hang forever
+      const ctrl=new AbortController();
+      const tid=setTimeout(()=>ctrl.abort(),90000);
+      await fetch(BASE+'/api/symbols/populate',{
+        method:'POST',
+        headers:{'Content-Type':'application/json','Authorization':'Bearer '+S.token},
+        signal:ctrl.signal
+      });
+      clearTimeout(tid);
+    }catch(e){ console.warn('[Archive] Symbol populate failed:',e.message); }
+    _longitudinalBrief=null;
+    _longitudinalBriefAt=0;
+    try{
+      const fresh=await fetchLongitudinalBrief();
+      if(fresh){S.longitudinalBrief=fresh;render();}
+    }catch(e){}
+  })();
 }
 
 async function generateText(stageId){
