@@ -4126,7 +4126,8 @@ FORBIDDEN:
 — Explaining Jungian terms — use them as the dreamer's native language
 — Lists, bullet points, clinical structure — flowing prose only
 — Any frame that treats the psyche as disordered rather than purposive
-— Opening with a question. You open by naming what you see.`;
+— Opening with a question. You open by naming what you see.
+— The words: nigredo, albedo, citrinitas, rubedo, anima, animus, individuation, transcendent function, the Self, numinous, constellation, psyche, archetypal, alchemical. Never use these. Say what you mean in plain words.`;
 
 function buildTransitContextForJung(){
   const field=S.gravitationalField;
@@ -4232,7 +4233,9 @@ async function invokePatternsJung(){
       const pr=loadPatternsRecord();
       const prevInsight=pr&&pr.what_was_named?` In our last session something was named: "${pr.what_was_named}".`:'';
       const openQ=pr&&pr.open_questions&&pr.open_questions.length>0?` The question we left open: "${pr.open_questions[0]}".`:'';
-      return `[Pattern Reading — you have been sitting with this map. ${pts.length} entries across time, beginning in ${arcFrom} and the recent current running through ${arcTo}. The dominant alchemical territory is ${dominantAlch?dominantAlch[0]:'nigredo'} — ${dominantAlch?Math.round(dominantAlch[1]/pts.length*100)+'%':''} of the field. The chamber holding the most is ${qNames[dominantQ[0]]} (${dominantQ[1]} entries).${recurring?' The symbols that have returned more than once: '+recurring+'.':''} ${selfCount>0?selfCount+' moments carry Self imagery.':''}${prevInsight}${openQ} Read the pattern-field. Name what the psyche has been building across this whole arc that hasn't been fully received yet. Open the session.]`;
+      const alchLabel={'nigredo':'dissolution and darkness','albedo':'first light and reflection','citrinitas':'emerging clarity','rubedo':'integration and return'};
+      const alchDesc=dominantAlch?alchLabel[dominantAlch[0]]||dominantAlch[0]:'dissolution and darkness';
+      return `[Pattern Reading — you have been sitting with this person's complete record. ${pts.length} entries across time. The journey began in ${arcFrom} and the most recent material runs through ${arcTo}. The dominant inner territory across the arc: ${alchDesc} (${dominantAlch?Math.round(dominantAlch[1]/pts.length*100)+'%':''} of entries). The area of the map holding the most material: ${qNames[dominantQ[0]]} (${dominantQ[1]} entries).${recurring?' The images that have returned more than once: '+recurring+'.':''} ${selfCount>0?selfCount+' moments where something deeper than the personal appeared.':''}${prevInsight}${openQ} Open the session. Speak plainly — no Jungian terminology, no alchemical stage names. Name what you see in ordinary language.]`;
     }
     // Build messages — inject summary as first user turn if present
     let msgs;
