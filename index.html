@@ -5341,7 +5341,7 @@ async function cardsLoad(){
   try{
     const [t,sp]=await Promise.all([apiCall('/api/cards/today?date='+date,'GET'),apiCall('/api/cards/spread','GET')]);
     const midPlay=C.date===date&&C.stage>=1&&C.stage<=7&&t.available;
-    C.date=date;C.total=t.total||0;C.available=!!t.available;C.cards=sp.cards||[];C.loaded=true;C.error=null;
+    C.date=date;C.total=t.total||0;C.available=!!t.available;C.unlimited=!!t.unlimited;C.cards=sp.cards||[];C.loaded=true;C.error=null;
     if(!midPlay){C.stage=t.available?0:8;C.session=t.session||null;C.choiceIdx=null;C.reflection=null;C.gift=null;C.patternCard=null;C.shown=0;C.fresh=null;}
   }catch(e){C.loaded=true;C.error=e.message;}
   render();
@@ -5389,6 +5389,12 @@ async function cardsChoose(i){
     if(/already played/i.test(e.message)){await cardsLoad();return;}
     C.choiceIdx=null;C.stage=1;C.error='The card would not turn. Try again.';render();
   }
+}
+function cardsAgain(){
+  const C=S.cards;if(!C||C.stage<8)return;
+  C.stage=0;C.session=null;C.choiceIdx=null;C.reflection=null;C.gift=null;C.patternCard=null;C.shown=0;C.error=null;
+  cgRender('rise');
+  setTimeout(function(){window.scrollTo(0,0);const e=document.querySelector('.scroll-view');if(e)e.scrollTop=0;},50);
 }
 function cardsOpenGift(){
   const C=S.cards;if(!C||C.stage!==4)return;
@@ -5471,7 +5477,9 @@ function buildCardsView(){
       body+='<div class="cg-black cg-open'+(fresh==='blackopen'?' cg-fadein':'')+'" style="margin:30px auto 0;"><p style="font-family:\'Cormorant Garamond\',serif;font-size:18px;line-height:1.6;color:#d8d0bc;margin:0;">'+esc(C.patternCard)+'</p></div>';
     }
     if(stage>=8){
-      body+='<div class="cg-note" style="margin-top:34px;">Return tomorrow.</div>';
+      body+=C.unlimited
+        ?'<button onclick="cardsAgain()" style="display:block;margin:34px auto 0;background:none;border:1px solid '+MUTED+';color:'+TXT+';font-family:\'Cinzel\',serif;font-size:9px;letter-spacing:3px;padding:12px 26px;cursor:pointer;">DRAW ANOTHER</button>'
+        :'<div class="cg-note" style="margin-top:34px;">Return tomorrow.</div>';
     }
   }
 
