@@ -62,9 +62,10 @@ html,body{
 .cg-tap{cursor:pointer;-webkit-tap-highlight-color:transparent;}
 .cg-shimmer{position:absolute;inset:0;background:linear-gradient(115deg,transparent 35%,rgba(232,200,110,0.18) 50%,transparent 65%);background-size:250% 100%;animation:cgShim 3.6s ease-in-out infinite;pointer-events:none;}
 .cg-note{font-family:'Cormorant Garamond',serif;font-style:italic;font-size:16px;color:#8a6a38;text-align:center;margin:26px 26px 0;}
-.cg-spread{display:flex;flex-direction:row;overflow-x:auto;padding:6px 8px 12px 30px;-webkit-overflow-scrolling:touch;}
-.cg-sc{flex:0 0 auto;width:66px;height:98px;margin-left:-22px;padding-top:8px;box-sizing:border-box;text-align:center;border:1px solid #6a5028;border-radius:6px;background:#1c140a;box-shadow:-4px 0 8px rgba(0,0,0,0.45);cursor:pointer;transition:transform .2s;}
-.cg-sc-on{transform:translateY(-8px);border-color:#c9a84a;}
+.cg-spread{display:flex;flex-direction:row;overflow-x:auto;padding:14px 30px 18px 40px;-webkit-overflow-scrolling:touch;}
+.cg-detail{position:fixed;inset:0;background:rgba(8,6,3,0.86);z-index:50;display:flex;align-items:center;justify-content:center;padding:20px;}
+.cg-detail-in{position:relative;width:100%;max-width:380px;max-height:86vh;overflow-y:auto;background:#161009;border:1px solid #6a5028;border-radius:10px;padding:30px 22px 22px;box-sizing:border-box;}
+.cg-sc{flex:0 0 auto;position:relative;width:66px;height:98px;margin-left:-20px;padding-top:8px;box-sizing:border-box;text-align:center;border:1px solid #6a5028;border-radius:6px;background:#1c140a;box-shadow:-4px 0 8px rgba(0,0,0,0.45);cursor:pointer;transition:transform .2s;}
 .cg-sc svg{margin:0 auto;}
 .cg-flipin{animation:cgFlip .7s cubic-bezier(.3,.7,.3,1);}
 .cg-fadein{animation:cgFade 1.4s ease both;}
@@ -4058,6 +4059,8 @@ function getPatternsPacket(){
     openThread:threads[0]?threads[0].text:null,
     arrested:am?am.image:null,
     lastLine:buildLastSessionLine(lp),
+    cards:b.recentCards||[],
+    cardPatterns:b.cardChoicePatterns||'',
     insight:(lp&&lp.dreamerInsight)||null,
     entries:b.entriesRead||0
   };
@@ -4077,6 +4080,11 @@ function buildPatternsContext(){
   if(p.arrested)lines.push('An image not yet met: '+p.arrested);
   if(p.lastLine)lines.push(p.lastLine);
   if(p.insight)lines.push('What the dreamer named last time: "'+p.insight+'"');
+  if(p.cards&&p.cards.length){
+    lines.push('');lines.push('RECENT CARD SESSIONS:');
+    p.cards.slice(0,3).forEach(function(c){lines.push('Symbol: '+c.symbol+' | Offered: '+(c.offered||[]).join(', ')+' | Chose: '+c.chose+' | '+c.date);});
+    if(p.cardPatterns)lines.push('Choice patterns across all card sessions:\n'+p.cardPatterns);
+  }
   return lines.join('\n');
 }
 
@@ -4157,7 +4165,8 @@ const _JUNG_PATTERNS_SHAPE=`SESSION SHAPE (this overrides anything above where t
 — You are given a compact packet (above), not the raw journals and not chamber counts. Work only from what the packet names; never invent symbols, dates or counts.
 — Your first message is one or two sentences, under 40 words, an observation not a question.
 — Every reply after that: two or three short paragraphs at most, plain flowing prose, ending where the dreamer can step in.
-— If an image is named as "not yet met", you may return to it gently once; do not interpret it for them.`;
+— If an image is named as "not yet met", you may return to it gently once; do not interpret it for them.
+— If the person has played the card game recently, you know what symbol appeared, what was offered, and what they chose. Do not begin by referencing the card game. But if the most recent card's symbol appears in the conversation, or their choice pattern is relevant to what emerges, you may draw on it naturally, the way you would any piece of their history. The card game is not separate from the work. It is the same work in a different form.`;
 
 function buildTransitContextForJung(){
   const field=S.gravitationalField;
@@ -5285,114 +5294,181 @@ function _cgBlackBackSVG(){
     '<circle cx="105" cy="60" r="2" fill="#8a7a60"/></svg>';
 }
 
+// ── Illustrations: simple line drawings, one per symbol family; anything else gets its own generated sigil
+function cgIllustration(name,size){
+  const k=String(name||'').toLowerCase();
+  const st='#c9a84a';
+  const wrap=function(inner){return '<svg viewBox="0 0 200 200" width="'+size+'" height="'+size+'" style="display:block;" fill="none" stroke="'+st+'" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round">'+inner+'</svg>';};
+  if(/dragon|serpent|snake|wyrm/.test(k))return wrap(
+    '<path d="M16 156 C40 96 78 170 106 114 C124 78 100 58 128 40"/>'+
+    '<path d="M16 156 C46 118 80 190 116 128 C136 92 116 74 140 52"/>'+
+    '<path d="M128 40 L146 28 L170 36 L178 48 L160 54 L140 52"/><circle cx="158" cy="42" r="1.8" fill="'+st+'"/>'+
+    '<path d="M134 36 L127 20 M144 32 L146 17" stroke-width="1.2"/>'+
+    '<path d="M31 122 l-7 -9 M52 140 l-4 -10 M74 146 l2 -10 M96 132 l8 -6 M106 104 l10 -3 M112 80 l10 2 M122 62 l9 -4" stroke-width="1"/>'+
+    '<path d="M60 142 l10 8 M86 140 l8 10 M104 128 l10 6" stroke-width=".7" opacity=".7"/>'+
+    '<path d="M176 48 C184 52 186 60 180 66" stroke-width="1"/>');
+  if(/apsara|angel|dancer|nymph|goddess/.test(k))return wrap(
+    '<circle cx="100" cy="46" r="10"/><path d="M92 38 C94 28 106 28 108 38" stroke-width="1"/>'+
+    '<path d="M100 56 C94 78 94 94 100 108"/><path d="M97 70 C80 62 66 50 62 34"/><path d="M103 70 C122 76 138 74 150 64"/>'+
+    '<path d="M100 108 C84 116 70 136 62 160 C82 154 118 154 138 160 C130 136 116 116 100 108Z"/>'+
+    '<path d="M62 34 C46 52 40 86 52 114 C58 124 54 134 48 140" stroke-width="1.1"/><path d="M150 64 C168 80 170 110 158 132 C154 140 158 148 164 152" stroke-width="1.1"/>'+
+    '<path d="M70 172 C84 164 116 164 130 172 C116 180 84 180 70 172Z"/><path d="M100 164 V180" stroke-width=".8"/>');
+  if(/threshold|door|gate|portal|bridge/.test(k))return wrap(
+    '<path d="M56 168 V86 C56 52 144 52 144 86 V168 Z"/><path d="M74 168 V90 C74 68 126 68 126 90 V168" stroke-width="1"/>'+
+    '<path d="M100 168 V104" stroke-width=".8"/><path d="M40 168 H160"/><path d="M84 168 l-14 14 M100 168 v18 M116 168 l14 14" stroke-width=".9"/>');
+  if(/vessel|cup|urn|jar|bowl|chalice|pot/.test(k))return wrap(
+    '<path d="M82 48 H118"/><path d="M86 48 C86 64 66 76 66 106 C66 140 84 158 100 158 C116 158 134 140 134 106 C134 76 114 64 114 48"/>'+
+    '<path d="M70 92 C50 88 50 118 68 120 M130 92 C150 88 150 118 132 120"/><path d="M84 164 H116 M90 158 V164 M110 158 V164"/><path d="M76 104 C94 112 106 112 124 104" stroke-width=".9"/>');
+  if(/mountain|hill|peak|cliff/.test(k))return wrap(
+    '<path d="M22 160 L78 72 L104 112 L130 62 L180 160 Z"/><path d="M62 94 L78 112 L90 98" stroke-width="1"/><path d="M118 82 L130 100 L144 84" stroke-width="1"/>'+
+    '<circle cx="152" cy="40" r="11"/><path d="M22 160 H180"/>');
+  if(/water|ocean|sea|river|lake|rain|wave/.test(k))return wrap(
+    '<path d="M24 78 q19 -18 38 0 t38 0 t38 0 t38 0"/><path d="M24 104 q19 -18 38 0 t38 0 t38 0 t38 0"/><path d="M24 130 q19 -18 38 0 t38 0 t38 0 t38 0"/>'+
+    '<path d="M100 28 C92 42 90 50 100 54 C110 50 108 42 100 28Z"/><path d="M24 156 q19 -18 38 0 t38 0 t38 0 t38 0" stroke-width=".9"/>');
+  if(/fire|flame|burn|sun/.test(k))return wrap(
+    '<path d="M100 26 C106 52 140 70 136 112 C134 142 116 162 100 164 C82 162 64 142 64 112 C64 88 82 78 88 56 C96 66 98 50 100 26Z"/>'+
+    '<path d="M100 98 C108 112 118 120 114 138 C112 150 106 154 100 154 C92 154 86 148 86 136 C86 120 96 112 100 98Z" stroke-width="1"/>');
+  return cgSigil(name,size);
+}
+function _cgIsSigil(name){return !/dragon|serpent|snake|wyrm|apsara|angel|dancer|nymph|goddess|threshold|door|gate|portal|bridge|vessel|cup|urn|jar|bowl|chalice|pot|mountain|hill|peak|cliff|water|ocean|sea|river|lake|rain|wave|fire|flame|burn|sun/.test(String(name||'').toLowerCase());}
+
+// ── Flow ──
+function _cgSentences(t){return String(t||'').split(/(?<=[.!?])\s+/).filter(Boolean);}
 async function cardsLoad(){
   const C=S.cards||(S.cards={stage:0,loaded:false});
   if(!getToken()||S.isGuest){C.loaded=true;render();return;}
   const date=_cgLocalDate();
   try{
-    const d=await apiCall('/api/cards/state?date='+date,'GET');
-    const wasPlaying=C.date===date&&C.stage>=1&&C.stage<=4&&!d.today;
-    C.date=date;C.total=d.total||0;C.history=d.history||[];C.black=d.black||[];C.draw=d.draw||null;C.loaded=true;C.error=null;
-    if(d.today){
-      C.today=d.today;C.reflection=d.today.reflection;C.gift=d.today.gift;C.choice=d.today.choice;C.symbol=d.today.symbol;
-      C.blackReading=d.todayBlack?d.todayBlack.reflection:null;
-      if(C.stage<5)C.stage=C.blackReading?7:5;
-    }else if(!wasPlaying){C.stage=0;C.choice=null;C.today=null;C.reflection=null;C.gift=null;C.blackReading=null;}
+    const [t,sp]=await Promise.all([apiCall('/api/cards/today?date='+date,'GET'),apiCall('/api/cards/spread','GET')]);
+    const midPlay=C.date===date&&C.stage>=1&&C.stage<=7&&t.available;
+    C.date=date;C.total=t.total||0;C.available=!!t.available;C.cards=sp.cards||[];C.loaded=true;C.error=null;
+    if(!midPlay){C.stage=t.available?0:8;C.session=t.session||null;C.choiceIdx=null;C.reflection=null;C.gift=null;C.patternCard=null;C.shown=0;C.fresh=null;}
   }catch(e){C.loaded=true;C.error=e.message;}
   render();
+  setTimeout(cgScrollSpread,60);
 }
+function cgScrollSpread(){const e=document.getElementById('cg-spread');if(e)e.scrollLeft=e.scrollWidth;}
 function cgRender(f){
   S.cards.fresh=f||null;render();
   clearTimeout(_cgT);_cgT=setTimeout(function(){S.cards.fresh=null;},1700);
 }
-function cardsFlip(){
-  const C=S.cards;if(!C||!C.draw||C.stage!==0)return;
-  C.stage=1;cgRender('flip');
+async function cardsFlip(){
+  const C=S.cards;if(!C||C.stage!==0||C.drawing)return;
+  C.drawing=true;C.error=null;render();
+  try{
+    const d=await apiCall('/api/cards/draw','POST',{date:C.date});
+    C.session=d.session;C.stage=1;C.drawing=false;cgRender('flip');
+  }catch(e){
+    C.drawing=false;
+    if(/already played/i.test(e.message)){await cardsLoad();return;}
+    C.error=/No cards/i.test(e.message)?'Your cards begin once your entries have been read.':'The card would not turn. Try again.';render();
+  }
 }
-async function cardsChoose(c){
-  const C=S.cards;if(!C||C.stage!==1)return;
-  C.choice=c;C.stage=2;C.error=null;cgRender('choose');
+async function cardsChoose(i){
+  const C=S.cards;if(!C||C.stage!==1||!C.session)return;
+  const choice=C.session.choices[i];
+  C.choiceIdx=i;C.stage=2;C.error=null;cgRender('choose');
   const t0=Date.now();
   try{
-    const d=await apiCall('/api/cards/play','POST',{date:C.date,choice:c});
-    const wait=Math.max(0,2300-(Date.now()-t0));
+    const d=await apiCall('/api/cards/choose','POST',{sessionId:C.session.id,choice:choice});
+    const wait=Math.max(0,2400-(Date.now()-t0));
     await new Promise(function(r){setTimeout(r,wait);});
-    C.symbol=d.symbol;C.reflection=d.reflection;C.gift=d.gift;C.blackReading=d.black?d.black.reading:null;C.total=d.total;
-    C.history=(C.history||[]).concat([{date:C.date,symbol:d.symbol,choice:c,reflection:d.reflection,gift:d.gift}]);
-    if(d.black)C.black=(C.black||[]).concat([{date:C.date,reflection:d.black.reading}]);
-    C.stage=3;cgRender('reflect');
-    setTimeout(function(){if(S.cards.stage===3){S.cards.stage=4;cgRender('gold');}},1700);
+    C.reflection=d.reflection;C.gift=d.gift;C.patternCard=d.patternCard||null;C.total=d.total;
+    C.cards=(C.cards||[]).concat([{id:C.session.id,symbol:d.symbol,choice:choice,date:C.date,hasPattern:!!d.patternCard}]);
+    _longitudinalBrief=null;_longitudinalBriefAt=0;     // Mandala's conversation should know what happened here
+    const sents=_cgSentences(d.reflection);
+    C.stage=3;C.shown=1;cgRender('sent');
+    let n=1;
+    const tick=function(){
+      if(!S.cards||S.cards.stage!==3)return;
+      if(n<sents.length){n++;S.cards.shown=n;cgRender('sent');setTimeout(tick,1900);}
+      else setTimeout(function(){if(S.cards.stage===3){S.cards.stage=4;cgRender('gold');}},1600);
+    };
+    setTimeout(tick,1900);
   }catch(e){
-    if(/already played/i.test(e.message)){C.stage=0;await cardsLoad();return;}
-    C.choice=null;C.stage=1;C.error='The card would not turn. Try again.';render();
+    if(/already played/i.test(e.message)){await cardsLoad();return;}
+    C.choiceIdx=null;C.stage=1;C.error='The card would not turn. Try again.';render();
   }
 }
 function cardsOpenGift(){
   const C=S.cards;if(!C||C.stage!==4)return;
   C.stage=5;cgRender('giftopen');
-  if(C.blackReading)setTimeout(function(){if(S.cards.stage===5){S.cards.stage=6;cgRender('black');}},2200);
+  if(C.patternCard){
+    setTimeout(function(){if(S.cards.stage===5){S.cards.stage=6;cgRender('black');
+      setTimeout(function(){if(S.cards.stage===6){S.cards.stage=7;cgRender('blackopen');setTimeout(function(){if(S.cards.stage===7){S.cards.stage=8;render();}},2500);}},1800);}},2400);
+  }else setTimeout(function(){if(S.cards.stage===5){S.cards.stage=8;render();}},2200);
 }
-function cardsOpenBlack(){
-  const C=S.cards;if(!C||C.stage!==6)return;
-  C.stage=7;cgRender('blackopen');
+async function cardsShowSession(id){
+  const C=S.cards;if(!C)return;
+  C.detailId=id;C.detailErr=null;render();
+  if(C.detailCache&&C.detailCache[id])return;
+  try{
+    const d=await apiCall('/api/cards/session/'+id,'GET');
+    (C.detailCache=C.detailCache||{})[id]=d.session;render();
+  }catch(e){C.detailErr='Could not open this card.';render();}
 }
+function cardsCloseSession(){S.cards.detailId=null;render();}
 function cardsGoDeeper(){
   const C=S.cards||{};
-  const seed=[C.reflection,C.gift].filter(Boolean).join(' ');
+  const d=C.detailId&&C.detailCache&&C.detailCache[C.detailId];
+  const seed=[(d?d.reflection:C.reflection),(d?d.gift:C.gift)].filter(Boolean).join(' ');
   if(seed&&loadPatternsConversation().length===0){
     const conv=[{role:'jung',text:seed}];
     savePatternsConversation(conv);S.patternsConv=conv;
   }
+  if(C.detailId)C.detailId=null;
   S.patternsAutoTried=true;S.patternsDeep=true;render();
   setTimeout(function(){const e=document.getElementById('patterns-conv-anchor');if(e)e.scrollIntoView({behavior:'smooth',block:'center'});},200);
 }
-function cardsOpenHist(date){S.cards.openHist=(S.cards.openHist===date?null:date);render();}
+
+function _cgArt(sym,size){return _cgIsSigil(sym)?cgSigil(sym,size):cgIllustration(sym,size);}
 
 function buildCardsView(){
   const C=S.cards||(S.cards={stage:0,loaded:false});
   const fresh=C.fresh||null;
   const signedIn=!!getToken()&&!S.isGuest;
   const stage=C.stage||0;
-  // Keep the memory layer fed quietly so the draw has something to draw from
   const dreams=S.dreams||[];
   const waiting=dreams.filter(function(d){return !(d.stages&&d.stages.memoryRecord)&&d.stages&&d.stages.journal&&String(d.stages.journal).trim();}).length;
   if(waiting>0&&!S.archiveAutoTried&&!S.archiveMapProgress&&signedIn){S.archiveAutoTried=true;setTimeout(function(){mapArchive(true);},0);}
 
   const GOLD='#c9a84a',TXT='#e0c994',MUTED='#8a6a38';
   const top='<div style="display:flex;justify-content:space-between;align-items:center;padding:18px 22px 0;">'+
-    '<button onclick="S.showPatterns=false;render()" aria-label="Back" style="background:none;border:none;color:'+MUTED+';font-family:\'Cinzel\',serif;font-size:12px;letter-spacing:2px;padding:8px 8px 8px 0;cursor:pointer;">←</button>'+
-    '<div style="font-family:\'Cinzel\',serif;font-size:13px;letter-spacing:3px;color:'+MUTED+';min-height:16px;">'+_cgRoman(C.total||0)+'</div></div>';
+    '<button onclick="S.showPatterns=false;render()" aria-label="Back" style="background:none;border:none;color:'+MUTED+';font-family:\'Cinzel\',serif;font-size:12px;letter-spacing:2px;padding:8px 8px 8px 0;cursor:pointer;">←</button></div>';
+  const numeral='<div style="position:fixed;right:20px;bottom:calc(14px + env(safe-area-inset-bottom));font-family:\'Cinzel\',serif;font-size:13px;letter-spacing:3px;color:'+MUTED+';pointer-events:none;">'+_cgRoman(C.total||0)+'</div>';
 
   let body='';
-  const noDraw=C.loaded&&!C.draw&&!C.today&&signedIn;
+  const sess=C.session;
   if(!signedIn){
     body+='<div class="cg-main" style="margin:44px auto 0;"><div class="cg-back">'+_cgBackSVG()+'</div></div>'+
       '<button onclick="S.showPatterns=false;S.view=\'login\';S.authMode=\'login\';render()" style="display:block;margin:28px auto 0;background:none;border:1px solid '+MUTED+';color:'+TXT+';font-family:\'Cinzel\',serif;font-size:9px;letter-spacing:3px;padding:10px 24px;cursor:pointer;">SIGN IN TO BEGIN</button>';
   }else if(stage===0){
-    const tappable=!!C.draw;
-    body+='<div class="cg-main'+(tappable?' cg-tap':'')+'" '+(tappable?'onclick="cardsFlip()" role="button" aria-label="Turn the card"':'')+' style="margin:44px auto 0;">'+
-      '<div class="cg-back">'+_cgBackSVG()+(tappable?'<div class="cg-shimmer"></div>':'')+'</div></div>';
-    if(!C.loaded)body+='';
-    else if(C.error)body+='<div class="cg-note">'+esc(C.error)+'</div>';
-    else if(noDraw)body+='<div class="cg-note">Your cards begin once your entries have been read.</div>';
-  }else{
-    const sym=C.symbol||(C.draw&&C.draw.symbol)||'';
+    body+='<div class="cg-main cg-tap" onclick="cardsFlip()" role="button" aria-label="Turn the card" style="margin:44px auto 0;'+(C.drawing?'opacity:.7;':'')+'">'+
+      '<div class="cg-back">'+_cgBackSVG()+'<div class="cg-shimmer"></div></div></div>';
+    if(C.error)body+='<div class="cg-note">'+esc(C.error)+'</div>';
+  }else if(stage===8&&!sess){
+    // Already played today (or returned later): spread only, no card waiting
+    body+='<div class="cg-note" style="margin-top:70px;">Return tomorrow.</div>';
+  }else if(sess){
+    const symb=sess.symbol||'';
     body+='<div class="cg-main cg-face'+(fresh==='flip'?' cg-flipin':'')+'" style="margin:44px auto 0;">'+
-      '<div style="margin-top:26px;">'+cgSigil(sym,150)+'</div>'+
-      '<div style="font-family:\'Cormorant Garamond\',serif;font-style:italic;font-size:22px;color:'+TXT+';margin-top:14px;padding:0 16px;line-height:1.2;">'+esc(_cgTitle(sym))+'.</div></div>';
-    const opts=[['approach','Approach','To step closer.'],['watch','Watch','To keep seeing, from where you stand.'],['leave','Leave','To turn, and let it be.']];
-    body+='<div style="display:flex;gap:10px;justify-content:center;margin:26px 22px 0;">'+opts.map(function(o){
-      const chosen=C.choice===o[0];
+      '<div style="margin-top:26px;">'+_cgArt(symb,150)+'</div>'+
+      '<div style="font-family:\'Cormorant Garamond\',serif;font-style:italic;font-size:22px;color:'+TXT+';margin-top:14px;padding:0 16px;line-height:1.2;">'+esc(_cgTitle(symb))+'.</div></div>';
+    body+='<div style="display:flex;gap:10px;justify-content:center;margin:26px 22px 0;">'+(sess.choices||[]).map(function(word,i){
+      const chosen=C.choiceIdx===i;
       if(stage===1){
-        return '<div class="cg-mini cg-tap" onclick="cardsChoose(\''+o[0]+'\')" role="button"><div class="cg-back" style="display:flex;align-items:center;justify-content:center;"><span style="font-family:\'Cinzel\',serif;font-size:10px;letter-spacing:2px;color:'+TXT+';position:relative;z-index:2;">'+o[1].toUpperCase()+'</span><div class="cg-shimmer"></div></div></div>';
+        return '<div class="cg-mini cg-tap" onclick="cardsChoose('+i+')" role="button" aria-label="Turn this card"><div class="cg-back">'+_cgBackSVG().replace('viewBox="0 0 210 300"','viewBox="45 80 120 140" preserveAspectRatio="xMidYMid slice"')+'<div class="cg-shimmer"></div></div></div>';
       }
-      return '<div class="cg-mini cg-face'+(fresh==='choose'?' cg-flipin':'')+'" style="'+(chosen?'border-color:'+GOLD+';box-shadow:0 0 18px rgba(201,168,74,0.35);':'opacity:0.42;')+'">'+
-        '<div style="font-family:\'Cinzel\',serif;font-size:10px;letter-spacing:2px;color:'+(chosen?GOLD:TXT)+';margin-top:30px;">'+o[1].toUpperCase()+'</div>'+
-        '<div style="font-family:\'Cormorant Garamond\',serif;font-style:italic;font-size:13px;line-height:1.3;color:'+TXT+';margin-top:10px;padding:0 8px;">'+o[2]+'</div></div>';
+      return '<div class="cg-mini cg-face'+(fresh==='choose'?' cg-flipin':'')+'" style="justify-content:center;'+(chosen?'border-color:'+GOLD+';box-shadow:0 0 18px rgba(201,168,74,0.35);':'opacity:0.35;transition:opacity .4s;')+'">'+
+        '<div style="font-family:\'Cormorant Garamond\',serif;font-style:italic;font-size:17px;line-height:1.25;color:'+(chosen?TXT:MUTED)+';padding:0 10px;">'+esc(word)+'</div></div>';
     }).join('')+'</div>';
     if(C.error)body+='<div class="cg-note">'+esc(C.error)+'</div>';
     if(stage>=3&&C.reflection){
-      body+='<p class="'+(fresh==='reflect'?'cg-fadein':'')+'" style="font-family:\'Cormorant Garamond\',serif;font-style:italic;font-size:20px;line-height:1.55;color:'+TXT+';max-width:380px;margin:34px auto 0;padding:0 26px;text-align:center;">'+esc(C.reflection)+'</p>';
+      const sents=_cgSentences(C.reflection);
+      const upto=stage>=4?sents.length:(C.shown||1);
+      body+='<div style="max-width:380px;margin:34px auto 0;padding:0 26px;text-align:center;">'+sents.slice(0,upto).map(function(t,i){
+        return '<p class="'+(fresh==='sent'&&i===upto-1?'cg-fadein':'')+'" style="font-family:\'Cormorant Garamond\',serif;font-style:italic;font-size:20px;line-height:1.55;color:'+TXT+';margin:0 0 6px;">'+esc(t)+'</p>';
+      }).join('')+'</div>';
     }
     if(stage===4){
       body+='<div class="cg-gold cg-tap cg-rise" onclick="cardsOpenGift()" role="button" aria-label="Open the gift card" style="margin:36px auto 0;"><div class="cg-back" style="border:none;">'+_cgBackSVG().replace('viewBox="0 0 210 300"','viewBox="0 90 210 120" preserveAspectRatio="xMidYMid slice"')+'<div class="cg-shimmer"></div></div></div>';
@@ -5401,30 +5477,48 @@ function buildCardsView(){
       body+='<div class="cg-gold cg-open'+(fresh==='giftopen'?' cg-flipin':'')+'" style="margin:36px auto 0;"><p style="font-family:\'Cormorant Garamond\',serif;font-style:italic;font-size:19px;line-height:1.55;color:'+TXT+';margin:0;">'+esc(C.gift)+'</p></div>';
     }
     if(stage===6){
-      body+='<div class="cg-black cg-tap cg-rise" onclick="cardsOpenBlack()" role="button" aria-label="Open the black card" style="margin:30px auto 0;"><div class="cg-back" style="border:none;background:#0a0806;">'+_cgBlackBackSVG()+'<div class="cg-shimmer"></div></div></div>';
+      body+='<div class="cg-black cg-rise" style="margin:30px auto 0;"><div class="cg-back" style="border:none;background:#0a0806;">'+_cgBlackBackSVG()+'</div></div>';
     }
-    if(stage>=7&&C.blackReading){
-      body+='<div class="cg-black cg-open'+(fresh==='blackopen'?' cg-flipin':'')+'" style="margin:30px auto 0;"><p style="font-family:\'Cormorant Garamond\',serif;font-size:18px;line-height:1.6;color:#d8d0bc;margin:0;">'+esc(C.blackReading)+'</p></div>';
+    if(stage>=7&&C.patternCard){
+      body+='<div class="cg-black cg-open'+(fresh==='blackopen'?' cg-fadein':'')+'" style="margin:30px auto 0;"><p style="font-family:\'Cormorant Garamond\',serif;font-size:18px;line-height:1.6;color:#d8d0bc;margin:0;">'+esc(C.patternCard)+'</p></div>';
     }
-    if(stage>=5){
-      body+='<button onclick="cardsGoDeeper()" style="display:block;margin:30px auto 0;background:none;border:none;color:'+MUTED+';font-family:\'Cinzel\',serif;font-size:9px;letter-spacing:3px;padding:10px;cursor:pointer;">GO DEEPER</button>';
+    if(stage>=8){
+      body+='<div class="cg-note" style="margin-top:34px;">Return tomorrow.</div>'+
+        '<button onclick="cardsGoDeeper()" style="display:block;margin:14px auto 0;background:none;border:none;color:'+MUTED+';font-family:\'Cinzel\',serif;font-size:9px;letter-spacing:3px;padding:10px;cursor:pointer;">GO DEEPER</button>';
     }
   }
 
-  // The spread — every card played, face up, slightly overlapping
-  const hist=(C.history||[]);
+  // The spread — every card played, face up, overlapping like a hand already played
+  const cards=C.cards||[];
   let spread='';
-  if(hist.length){
-    const open=hist.find(function(h){return h.date===C.openHist;});
-    spread='<div style="margin:44px 0 0;padding:0 22px;"><div class="cg-spread">'+hist.slice().reverse().map(function(h){
-      return '<div class="cg-sc'+(h.date===C.openHist?' cg-sc-on':'')+'" onclick="cardsOpenHist(\''+h.date+'\')">'+cgSigil(h.symbol,44)+
-        '<div style="font-family:\'Cormorant Garamond\',serif;font-style:italic;font-size:11px;color:'+TXT+';margin-top:4px;line-height:1.1;overflow:hidden;max-height:26px;">'+esc(_cgTitle(h.symbol))+'</div>'+
-        '<div style="font-family:\'Cinzel\',serif;font-size:7px;letter-spacing:1px;color:'+MUTED+';margin-top:4px;">'+esc(String(h.choice||'').toUpperCase())+'</div></div>';
-    }).join('')+'</div>'+
-    (open?'<div style="max-width:380px;margin:18px auto 0;text-align:center;"><div style="font-family:\'Cinzel\',serif;font-size:8px;letter-spacing:2px;color:'+MUTED+';margin-bottom:8px;">'+esc(open.date)+'</div><p style="font-family:\'Cormorant Garamond\',serif;font-style:italic;font-size:17px;line-height:1.5;color:'+TXT+';margin:0 0 10px;">'+esc(open.reflection||'')+'</p><p style="font-family:\'Cormorant Garamond\',serif;font-style:italic;font-size:15px;line-height:1.5;color:'+MUTED+';margin:0;">'+esc(open.gift||'')+'</p></div>':'')+'</div>';
+  if(cards.length){
+    spread='<div style="margin:54px 0 0;"><div id="cg-spread" class="cg-spread">'+cards.map(function(h,i){
+      const rot=(i%2===0?1:-1)*((i%3)+1);
+      return '<div class="cg-sc" style="transform:rotate('+rot+'deg);z-index:'+i+';" onclick="cardsShowSession('+h.id+')" role="button">'+_cgArt(h.symbol,44)+
+        '<div style="font-family:\'Cormorant Garamond\',serif;font-style:italic;font-size:11px;color:'+TXT+';margin-top:4px;line-height:1.1;overflow:hidden;max-height:26px;padding:0 3px;">'+esc(_cgTitle(h.symbol))+'</div>'+
+        (h.hasPattern?'<div style="width:5px;height:5px;border-radius:50%;background:#bdb39a;margin:5px auto 0;"></div>':'')+'</div>';
+    }).join('')+'</div></div>';
   }
-  return '<div class="scroll-view" style="background:#120d07;min-height:100vh;padding-bottom:60px;">'+top+
-    '<div style="max-width:430px;margin:0 auto;">'+body+spread+'</div></div>';
+
+  // Session detail — tap any card in the spread to revisit it
+  let detail='';
+  if(C.detailId){
+    const d=C.detailCache&&C.detailCache[C.detailId];
+    detail='<div class="cg-detail" onclick="if(event.target===this)cardsCloseSession()"><div class="cg-detail-in">'+
+      '<button onclick="cardsCloseSession()" aria-label="Close" style="position:absolute;right:14px;top:10px;background:none;border:none;color:'+MUTED+';font-size:22px;cursor:pointer;">×</button>'+
+      (d?
+        '<div style="width:150px;margin:6px auto 0;text-align:center;">'+_cgArt(d.symbol,120)+'<div style="font-family:\'Cormorant Garamond\',serif;font-style:italic;font-size:20px;color:'+TXT+';margin-top:8px;">'+esc(_cgTitle(d.symbol))+'.</div></div>'+
+        '<div style="display:flex;gap:6px;justify-content:center;margin:18px 0 0;flex-wrap:wrap;">'+(d.offered||[]).map(function(w){const on=w===d.chose;return '<span style="font-family:\'Cormorant Garamond\',serif;font-style:italic;font-size:14px;padding:6px 12px;border:1px solid '+(on?GOLD:'#4a3a20')+';border-radius:6px;color:'+(on?TXT:'#6a5430')+';">'+esc(w)+'</span>';}).join('')+'</div>'+
+        '<p style="font-family:\'Cormorant Garamond\',serif;font-style:italic;font-size:18px;line-height:1.55;color:'+TXT+';margin:20px 0 10px;text-align:center;">'+esc(d.reflection||'')+'</p>'+
+        '<p style="font-family:\'Cormorant Garamond\',serif;font-style:italic;font-size:16px;line-height:1.5;color:'+MUTED+';margin:0;text-align:center;">'+esc(d.gift||'')+'</p>'+
+        (d.patternCard?'<p style="font-family:\'Cormorant Garamond\',serif;font-size:15px;line-height:1.55;color:#bdb39a;margin:18px 0 0;padding-top:14px;border-top:1px solid #3a3020;text-align:center;">'+esc(d.patternCard)+'</p>':'')+
+        '<div style="font-family:\'Cinzel\',serif;font-size:8px;letter-spacing:2px;color:'+MUTED+';text-align:center;margin-top:18px;">'+esc(d.date||'')+'</div>'+
+        '<button onclick="cardsGoDeeper()" style="display:block;margin:14px auto 0;background:none;border:none;color:'+MUTED+';font-family:\'Cinzel\',serif;font-size:9px;letter-spacing:3px;padding:8px;cursor:pointer;">GO DEEPER</button>'
+      :(C.detailErr?'<div class="cg-note">'+esc(C.detailErr)+'</div>':'<div class="cg-note">…</div>'))+
+      '</div></div>';
+  }
+  return '<div class="scroll-view" style="background:#120d07;min-height:100vh;padding-bottom:70px;">'+top+
+    '<div style="max-width:430px;margin:0 auto;">'+body+spread+'</div>'+numeral+detail+'</div>';
 }
 
 function buildPatternsDeepView(){
