@@ -1582,7 +1582,7 @@ async function sendReply(){
     updateDream(S.activeDreamId,d=>({...d,stages:{...d.stages,conversation:withJung}}));
     // Option C: after 3rd Jung response, silently update memoryRecord on every exchange
     const jungTurns=withJung.filter(t=>t.role==='jung').length;
-    if(jungTurns>=3) extractMemoryRecord();
+    if(jungTurns===3||(jungTurns>3&&jungTurns%3===0)) extractMemoryRecord(); // cadence: turn 3, then every 3rd
     S.loading=false;renderAndScroll();
     return;
   }catch(e){console.error('beginDescent error:',e);alert('Could not reach Jung — '+e.message+'. Please check your connection.');}
@@ -3649,6 +3649,8 @@ async function maybeTrimTemporalConversation(){
   const conv=loadTemporalConversation();
   const jungTurns=conv.filter(t=>t.role==='jung').length;
   if(jungTurns<7)return;
+  // Hysteresis: only compress once the raw tail has grown well past what we keep
+  if(conv.filter(t=>t.role!=='summary').length<14)return;
   const hasSummary=conv[0]&&conv[0].role==='summary';
   const rawMessages=hasSummary?conv.slice(1):conv;
   const keepLast=6;
@@ -4228,7 +4230,7 @@ async function invokePatternsJung(){
     S.patternsConv=updated;
     // Pass 2: after 3rd Jung response, extract patternsRecord silently + maybe compress
     const jungTurns=updated.filter(t=>t.role==='jung').length;
-    if(jungTurns>=3) extractPatternsRecord(); // extractPatternsRecord also calls saveCurrentMapSession
+    if(jungTurns===3||(jungTurns>3&&jungTurns%3===0)) extractPatternsRecord(); // extractPatternsRecord also calls saveCurrentMapSession
     else if(jungTurns>=2) saveCurrentMapSession().catch(()=>{}); // save after 2nd turn when there's real content
     if(jungTurns>=7) maybeTrimPatternsConversation();
   }catch(e){
@@ -4259,7 +4261,7 @@ async function sendPatternsReply(){
     savePatternsConversation(updated);
     S.patternsConv=updated;
     const jungTurns=updated.filter(t=>t.role==='jung').length;
-    if(jungTurns>=3) extractPatternsRecord(); // also calls saveCurrentMapSession
+    if(jungTurns===3||(jungTurns>3&&jungTurns%3===0)) extractPatternsRecord(); // also calls saveCurrentMapSession
     else if(jungTurns>=2) saveCurrentMapSession().catch(()=>{});
     if(jungTurns>=7) maybeTrimPatternsConversation();
   }catch(e){
