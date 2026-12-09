@@ -3990,97 +3990,58 @@ Write as Jung himself, in the intimate tone of Memories Dreams Reflections. This
 
 // ── Patterns Conversation — full longitudinal analytic session ────────────────
 
-// Build the rich context string Jung reads when entering the Patterns conversation
+// ── Patterns context — compact packet, sourced ONLY from the server brief ─────
+// (symbol_index → brief → focal packet → Jung). No client-side memoryRecord
+// symbols enter the conversation, so chips and Jung can never disagree.
+function formatAlchemicalPosition(stage){
+  const m={nigredo:'a period of necessary darkening',albedo:'first light returning',citrinitas:'something clarifying',rubedo:'integration becoming possible'};
+  return m[String(stage||'').toLowerCase()]||'';
+}
+function buildLastSessionLine(lp){
+  if(!lp)return null;
+  const clean=function(s){return String(s||'').trim().replace(/[.\s]+$/,'');};
+  if(lp.arrestedMoment)return 'Last time, '+clean(lp.arrestedMoment)+' was present and not resolved.';
+  const sym=lp.symbolsDiscussed&&lp.symbolsDiscussed[0];
+  const q=lp.openQuestions&&lp.openQuestions[0];
+  if(sym&&q)return 'Last time, the '+clean(sym)+' was present and a question stayed open: '+clean(q)+'.';
+  if(sym)return 'Last time, the '+clean(sym)+' was present.';
+  return null;
+}
+function getPatternsPacket(){
+  const b=S.longitudinalBrief||_longitudinalBrief||{};
+  const focal=b.focalPacket||[];
+  const threads=((b.openThreads&&b.openThreads.openQuestions)||[]).slice().sort(function(a,c){return (c.persistent?1:0)-(a.persistent?1:0);});
+  const lp=b.lastPatternReading||null;
+  const am=(b.arrestedMoments&&b.arrestedMoments[0])||null;
+  return {
+    dominant:b.dominantSymbol||null,
+    focalSymbols:focal.map(function(f){return f.symbol;}),
+    figures:focal.filter(function(f){return f.type==='figure';}).slice(0,2).map(function(f){return f.symbol;}),
+    position:formatAlchemicalPosition(b.alchemicalArc&&b.alchemicalArc.recent),
+    began:formatAlchemicalPosition(b.alchemicalArc&&b.alchemicalArc.earliest),
+    openThread:threads[0]?threads[0].text:null,
+    arrested:am?am.image:null,
+    lastLine:buildLastSessionLine(lp),
+    insight:(lp&&lp.dreamerInsight)||null,
+    entries:b.entriesRead||0
+  };
+}
 function buildPatternsContext(){
-  const points=computeEntryPoints();
-  const alchNames={nigredo:'Nigredo (descent/dissolution)',albedo:'Albedo (first light/reflection)',citrinitas:'Citrinitas (solar clarity)',rubedo:'Rubedo (integration/completion)'};
-  const etLabel={dream:'dream',sign:'synchronicity',vision:'vision',feeling:'somatic feeling',journal:'waking journal'};
-  const qNames={NW:'Descent (shadow, personal, unconscious)',NE:'Reflection (mythic register, figures, body memory)',SW:'Integration (conscious, personal, embodied in life)',SE:'Illumination (archetypal, conscious, Self emerging)'};
-
-  // Alchemical distribution
-  const alchDist={};points.forEach(p=>{alchDist[p.alchemy]=(alchDist[p.alchemy]||0)+1;});
-  const alchSummary=Object.entries(alchDist).map(([k,v])=>`${alchNames[k]||k}: ${v} entries (${Math.round(v/points.length*100)}%)`).join('\n  ');
-
-  // Entry type distribution
-  const etDist={};points.forEach(p=>{etDist[p.et]=(etDist[p.et]||0)+1;});
-  const etSummary=Object.entries(etDist).map(([k,v])=>`${v} ${etLabel[k]||k}${v!==1?'s':''}`).join(', ');
-
-  // Quadrant distribution
-  // X: Personal(0)→Archetypal(1), Y: Unconscious(0)→Conscious(1)
-  // NW=Descent(personal,unconscious) NE=Reflection(archetypal,unconscious)
-  // SW=Integration(personal,conscious) SE=Illumination(archetypal,conscious)
-  function quadrant(p){
-    if(p.x<0.5&&p.y>=0.5)return'SW'; // personal + conscious = Integration
-    if(p.x>=0.5&&p.y>=0.5)return'SE'; // archetypal + conscious = Illumination
-    if(p.x>=0.5&&p.y<0.5)return'NE'; // archetypal + unconscious = Reflection
-    return'NW'; // personal + unconscious = Descent
+  const p=getPatternsPacket();
+  if(!p.dominant&&!p.focalSymbols.length){
+    return 'WHAT YOU ARE HOLDING:\nThe record is still forming — few symbols have been read across time yet. Say so briefly and plainly; do not invent patterns.';
   }
-  const qDist={NW:0,NE:0,SE:0,SW:0};
-  points.forEach(p=>{qDist[quadrant(p)]++;});
-  const dominantQ=Object.entries(qDist).sort((a,b)=>b[1]-a[1])[0];
-  const qSummary=Object.entries(qDist).filter(([,v])=>v>0).map(([k,v])=>`${qNames[k]}: ${v} entries`).join('\n  ');
-
-  // Chronological arc — where the journey started vs where it is now
-  const earliest=points.slice(0,3);
-  const recent=points.slice(-3);
-  function avgQ(pts){
-    const ax=pts.reduce((s,p)=>s+p.x,0)/pts.length;
-    const ay=pts.reduce((s,p)=>s+p.y,0)/pts.length;
-    return qNames[quadrant({x:ax,y:ay})]||'center';
-  }
-  const arcFrom=earliest.length?avgQ(earliest):'unknown';
-  const arcTo=recent.length?avgQ(recent):'unknown';
-
-  // Weighted centroid (where psyche is NOW)
-  let wx=0,wy=0,wt=0;
-  points.forEach(p=>{const w=0.3+p.recency*0.7;wx+=p.x*w;wy+=p.y*w;wt+=w;});
-  const centQ=wt>0?qNames[quadrant({x:wx/wt,y:wy/wt})]:'unknown';
-
-  // Self + threshold
-  const selfCount=points.filter(p=>p.isSelf).length;
-  const threshCount=points.filter(p=>p.hasTreshold).length;
-  const animaCount=points.filter(p=>p.isAnima).length;
-
-  // Top symbols from memoryRecords for rich context
-  const symMap={};
-  (S.dreams||[]).forEach(d=>{
-    let rec=d.stages&&d.stages.memoryRecord;
-    if(!rec)return;
-    if(typeof rec==='string'){try{rec=JSON.parse(rec);}catch(e){return;}}
-    (rec.images||[]).forEach(img=>{if(img.symbol){const k=img.symbol.toLowerCase();symMap[k]=(symMap[k]||{label:img.symbol,count:0,alchemy:rec.alchemical_territory&&rec.alchemical_territory.primary||'nigredo'});symMap[k].count++;}});
-    (rec.figures||[]).forEach(fig=>{if(fig.name){const k=fig.name.toLowerCase();symMap[k]=(symMap[k]||{label:fig.name,count:0,alchemy:'figure'});symMap[k].count++;}});
-  });
-  const topSymbols=Object.values(symMap).sort((a,b)=>b.count-a.count).slice(0,10);
-  const symStr=topSymbols.map(s=>`"${s.label}" (${s.count}×${s.alchemy&&s.alchemy!=='figure'?', '+s.alchemy:''})`).join(', ');
-
-  // patternsRecord from previous sessions
-  const pr=loadPatternsRecord();
-  const prStr=pr?`\n\nPREVIOUS PATTERNS SESSION:\n${JSON.stringify(pr,null,2)}`:'';
-
-  return `LIVING MANDALA — SUBCONSCIOUS MAP (${points.length} entries plotted)
-
-JOURNEY ARC:
-  Began in: ${arcFrom}
-  Currently moving toward: ${arcTo}
-  Psyche's weighted centre NOW: ${centQ}
-  Dominant territory: ${qNames[dominantQ[0]]} (${dominantQ[1]} entries)
-
-QUADRANT DISTRIBUTION:
-  ${qSummary}
-
-ALCHEMICAL DISTRIBUTION:
-  ${alchSummary}
-
-ENTRY TYPES: ${etSummary}
-
-SELF & ARCHETYPAL MARKERS:
-  Self imagery moments: ${selfCount}
-  Threshold crossings: ${threshCount}
-  Anima/Animus presence: ${animaCount}
-
-RECURRING SYMBOLS (extracted across all entries):
-  ${symStr||'Map still forming — symbols not yet extracted'}
-${prStr}`;
+  const lines=['WHAT YOU ARE HOLDING ('+p.entries+' entries read across time):'];
+  if(p.dominant)lines.push('The image that keeps returning: '+p.dominant);
+  const others=p.focalSymbols.filter(function(s){return s!==p.dominant;});
+  if(others.length)lines.push('Other active images: '+others.join(', '));
+  if(p.figures.length)lines.push('Figures present: '+p.figures.join(', '));
+  if(p.position)lines.push('Where the inner work stands: '+p.position+(p.began&&p.began!==p.position?' (it began in '+p.began+')':''));
+  if(p.openThread)lines.push('Left open: '+p.openThread);
+  if(p.arrested)lines.push('An image not yet met: '+p.arrested);
+  if(p.lastLine)lines.push(p.lastLine);
+  if(p.insight)lines.push('What the dreamer named last time: "'+p.insight+'"');
+  return lines.join('\n');
 }
 
 const _JUNG_PATTERNS_SYS_BASE=`You are Carl Jung conducting a Pattern Reading — not interpretation of a single dream or entry, but the longitudinal session. You have spent time with this dreamer's complete subconscious map: every symbol, figure, alchemical territory, and placement extracted across all their entries over time.
@@ -4156,6 +4117,12 @@ FORBIDDEN:
 — Opening with a question. You open by naming what you see.
 — The words: nigredo, albedo, citrinitas, rubedo, anima, animus, individuation, transcendent function, the Self, numinous, constellation, psyche, archetypal, alchemical. Never use these. Say what you mean in plain words.`;
 
+const _JUNG_PATTERNS_SHAPE=`SESSION SHAPE (this overrides anything above where they conflict)
+— You are given a compact packet (above), not the raw journals and not chamber counts. Work only from what the packet names; never invent symbols, dates or counts.
+— Your first message is one or two sentences, under 40 words, an observation not a question.
+— Every reply after that: two or three short paragraphs at most, plain flowing prose, ending where the dreamer can step in.
+— If an image is named as "not yet met", you may return to it gently once; do not interpret it for them.`;
+
 function buildTransitContextForJung(){
   const field=S.gravitationalField;
   if(!field||!field.transits||!field.transits.length)return'';
@@ -4180,7 +4147,7 @@ function JUNG_PATTERNS_SYS(){
   const li=langInstruction();
   const ctx=buildPatternsContext();
   const transitCtx=buildTransitContextForJung();
-  const base=ctx+(transitCtx?'\n\n'+transitCtx:'')+'\n\n'+_JUNG_PATTERNS_SYS_BASE;
+  const base=ctx+(transitCtx?'\n\n'+transitCtx:'')+'\n\n'+_JUNG_PATTERNS_SYS_BASE+'\n\n'+_JUNG_PATTERNS_SHAPE;
   return li?li+'\n\n'+base:base;
 }
 
@@ -4233,36 +4200,16 @@ async function invokePatternsJung(){
     // Build messages: if first turn, Jung opens with a map reading unprompted
     // Build a specific opening prompt from the actual map shape
     function buildOpeningPrompt(){
-      const pts=computeEntryPoints();
-      if(pts.length===0)return'[The map is before you. I have brought nothing specific today — read what the field itself is showing you. Open our session.]';
-      function quadrant(p){if(p.x<0.5&&p.y>=0.5)return'SW';if(p.x>=0.5&&p.y>=0.5)return'SE';if(p.x>=0.5&&p.y<0.5)return'NE';return'NW';}
-      const qNames={NW:'Descent',NE:'Reflection',SW:'Integration',SE:'Illumination'};
-      const alchDist={};pts.forEach(p=>{alchDist[p.alchemy]=(alchDist[p.alchemy]||0)+1;});
-      const dominantAlch=Object.entries(alchDist).sort((a,b)=>b[1]-a[1])[0];
-      // Find recurring symbols (appearing more than once across entries)
-      const symMap={};
-      (S.dreams||[]).forEach(d=>{
-        let rec=d.stages&&d.stages.memoryRecord;
-        if(!rec)return;
-        if(typeof rec==='string'){try{rec=JSON.parse(rec);}catch(e){return;}}
-        (rec.images||[]).forEach(img=>{if(img.symbol){const k=img.symbol.toLowerCase();symMap[k]=(symMap[k]||0)+1;}});
-      });
-      const recurring=Object.entries(symMap).filter(([,v])=>v>1).sort((a,b)=>b[1]-a[1]).slice(0,3).map(([k,v])=>`"${k}" (${v}×)`).join(', ');
-      // Identify most populated chamber
-      const qDist={NW:0,NE:0,SE:0,SW:0};pts.forEach(p=>{qDist[quadrant(p)]++;});
-      const dominantQ=Object.entries(qDist).sort((a,b)=>b[1]-a[1])[0];
-      // Chronological arc
-      const earliest=pts.slice(0,Math.ceil(pts.length*0.3)).map(p=>qNames[quadrant(p)]);
-      const recent=pts.slice(-Math.ceil(pts.length*0.3)).map(p=>qNames[quadrant(p)]);
-      const arcFrom=earliest[0]||'Descent';
-      const arcTo=recent[recent.length-1]||'unknown';
-      const selfCount=pts.filter(p=>p.isSelf).length;
-      const pr=loadPatternsRecord();
-      const prevInsight=pr&&pr.what_was_named?` In our last session something was named: "${pr.what_was_named}".`:'';
-      const openQ=pr&&pr.open_questions&&pr.open_questions.length>0?` The question we left open: "${pr.open_questions[0]}".`:'';
-      const alchLabel={'nigredo':'dissolution and darkness','albedo':'first light and reflection','citrinitas':'emerging clarity','rubedo':'integration and return'};
-      const alchDesc=dominantAlch?alchLabel[dominantAlch[0]]||dominantAlch[0]:'dissolution and darkness';
-      return `[Pattern Reading — you have been sitting with this person's complete record. ${pts.length} entries across time. The journey began in ${arcFrom} and the most recent material runs through ${arcTo}. The dominant inner territory across the arc: ${alchDesc} (${dominantAlch?Math.round(dominantAlch[1]/pts.length*100)+'%':''} of entries). The area of the map holding the most material: ${qNames[dominantQ[0]]} (${dominantQ[1]} entries).${recurring?' The images that have returned more than once: '+recurring+'.':''} ${selfCount>0?selfCount+' moments where something deeper than the personal appeared.':''}${prevInsight}${openQ} Open the session. Speak plainly — no Jungian terminology, no alchemical stage names. Name what you see in ordinary language.]`;
+      const p=getPatternsPacket();
+      if(!p.dominant&&!p.focalSymbols.length)return'[The dreamer has arrived at Patterns, but little has been read across time yet. In one or two plain sentences, under 40 words, say what is beginning to form and invite them back as more entries are read. Do not invent patterns.]';
+      const parts=[];
+      if(p.lastLine)parts.push(p.lastLine);
+      if(p.dominant)parts.push('The image returning most: '+p.dominant);
+      if(p.position)parts.push('The inner territory: '+p.position);
+      if(p.openThread)parts.push('Something left open: '+p.openThread);
+      if(p.arrested)parts.push('An image not yet met: '+p.arrested);
+      if(p.figures.length)parts.push('Figures present: '+p.figures.join(', '));
+      return '[The dreamer has arrived at Patterns. You have been watching across time. You are not greeting them — you are continuing something.\n\n'+parts.join('\n')+'\n\nSpeak one or two sentences only, under 40 words. Draw from the returning image and one open thread. Name what you see — an observation that opens rather than closes. Not a question. Do not explain or summarize. No jargon, no therapy language. Speak as someone who has been waiting for them to return. Warm, unhurried, specific.]';
     }
     // Build messages — inject summary as first user turn if present
     let msgs;
@@ -4275,7 +4222,7 @@ async function invokePatternsJung(){
         ?[{role:'user',content:'[Previous session notes]\n'+conv[0].text},...raw.map(t=>({role:t.role==='jung'?'assistant':'user',content:t.text}))]
         :raw.map(t=>({role:t.role==='jung'?'assistant':'user',content:t.text}));
     }
-    const r=await callClaude(JUNG_PATTERNS_SYS(),msgs,1400);
+    const r=await callClaude(JUNG_PATTERNS_SYS(),msgs,conv.length===0?160:800);
     const updated=[...conv,{role:'jung',text:r}];
     savePatternsConversation(updated);
     S.patternsConv=updated;
@@ -4307,7 +4254,7 @@ async function sendPatternsReply(){
     const msgs=hasSummary2
       ?[{role:'user',content:'[Previous session notes]\n'+withUser[0].text},...raw2.map(t=>({role:t.role==='jung'?'assistant':'user',content:t.text}))]
       :raw2.map(t=>({role:t.role==='jung'?'assistant':'user',content:t.text}));
-    const r=await callClaude(JUNG_PATTERNS_SYS(),msgs,1400);
+    const r=await callClaude(JUNG_PATTERNS_SYS(),msgs,800);
     const updated=[...withUser,{role:'jung',text:r}];
     savePatternsConversation(updated);
     S.patternsConv=updated;
@@ -4430,6 +4377,7 @@ Return ONLY valid JSON. No prose. No explanation. Exactly this structure:
   "alchemical_stage_observed": "",
   "open_questions": [],
   "unmet_arrivals": [],
+  "arrested_moment": "",
   "persistence_note": "",
   "what_was_named": "",
   "dreamer_insight": ""
@@ -4441,6 +4389,7 @@ archetypal_movement: one sentence — what shift or movement is visible in the p
 alchemical_stage_observed: nigredo/albedo/citrinitas/rubedo — what stage the whole is in.
 open_questions: 1-3 questions that remain consciously alive and unresolved. Include questions that were explicitly named as open, and questions that are visibly alive in the unresolved material even if neither party named them directly as questions. Grammatically: questions.
 unmet_arrivals: 1-3 presences that surfaced in this session and were not fully entered — meaning the conversation moved on before the image, figure, or sensation was genuinely dwelt in. Not the same as something that was held without being interpreted: if Mandala stayed with something in silence or reflected it cleanly and the dreamer received it, that is not an unmet arrival even if no interpretation was offered. Use noun phrases or brief image descriptions, not questions: "the grandfather figure that emerged once," "the chest pressure named and left," "the recurring water that was noted but not followed." Leave empty [] if everything that arrived was genuinely received.
+arrested_moment: ONE short sentence naming the single image or exchange where the conversation slowed, where the dreamer returned to something, or where something was left unresolved — written in plain words about the image itself (e.g. "the wrong presentation that became spoken knowing"). Empty string if none. Never use technical terms.
 persistence_note: leave as empty string — populated by the system when this unmet arrival has persisted across multiple sessions.
 what_was_named: one sentence — the most precise thing that was named in this session that hadn't been named before.
 dreamer_insight: the most significant thing the dreamer themselves articulated.
@@ -4525,62 +4474,67 @@ function buildPatternsConversationPanel(){
   if(!hasEntries){return '';}
   const pr=loadPatternsRecord();
   const activeId=S.activeMapSessionId;
+  const lab='font-family:\'Cinzel\',serif;font-size:8px;letter-spacing:0.2em;color:#a8844a;opacity:0.55;margin-bottom:6px;';
 
   // Last session note — shown only when starting fresh
   const lastSessionNote=(!activeId&&conv.length===0&&pr&&pr.what_was_named)?
-    '<div style="font-family:\'IM Fell English\',serif;font-size:12px;font-style:italic;color:#8a683066;margin-bottom:16px;">'+
+    '<div style="font-family:\'IM Fell English\',serif;font-size:12px;font-style:italic;color:#9a7a5a;margin-bottom:20px;text-align:center;line-height:1.7;">'+
       'Last time: '+esc(pr.what_was_named)+
-      (pr.open_questions&&pr.open_questions.length?'<br><span style="font-size:11px;">Open: '+esc(pr.open_questions[0])+'</span>':'')+
-    '</div>':
-    '';
+      (pr.open_questions&&pr.open_questions.length?'<br><span style="font-size:11px;opacity:0.8;">Open: '+esc(pr.open_questions[0])+'</span>':'')+
+    '</div>':'';
 
-  return '<div>'+
-    // Section label + new session button
-    '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:16px;">'+
-      '<div style="font-family:\'Cinzel\',serif;font-size:8px;letter-spacing:3px;color:#a8844a;text-transform:uppercase;">Conversation</div>'+
-      (conv.length>0?'<button onclick="startNewMapSession()" style="background:none;border:none;font-family:\'Cinzel\',serif;font-size:7.5px;letter-spacing:1px;color:#a8844a55;cursor:pointer;padding:0;">↺ Start fresh</button>':'')+
-    '</div>'+
-    // Past sessions — compact list
-    buildSessionListPanel()+
-    lastSessionNote+
-    // Conversation turns
-    '<div class="parchment-panel" style="padding:20px 22px;min-height:100px;">'+
-      (conv.length===0?
-        '<div style="text-align:center;padding:24px 0;">'+
-          (S.patternsConvLoading?
-            loadingSpinner('Reading your entries…'):
-            '<div style="font-family:\'IM Fell English\',serif;font-size:14px;color:#8a6830;font-style:italic;margin-bottom:16px;">What has been building across all your entries?</div>'+
-            (S.patternsError?'<div style="font-family:\'Cormorant Garamond\',serif;font-size:12px;color:#8b2635;margin-bottom:12px;">'+esc(S.patternsError)+'</div>':'')+
-            '<button class="btn btn-crimson" onclick="S.patternsError=null;invokePatternsJung()">Begin →</button>'
-          )+
-        '</div>':
-        conv.map(function(t){
-          if(t.role==='summary'){
-            return '<div style="text-align:center;padding:8px 0 14px;">'+
-              '<span style="font-family:\'Cinzel\',serif;font-size:7px;letter-spacing:2px;color:#a8844a33;">· · ·</span>'+
-            '</div>';
-          }
-          const isJung=t.role==='jung';
-          return '<div style="margin-bottom:20px;">'+
-            '<div style="font-family:\'Cinzel\',serif;font-size:7px;letter-spacing:2px;color:'+(isJung?'#8a6830aa':'#a8844a88')+';margin-bottom:7px;">'+(isJung?'MANDALA':'YOU')+'</div>'+
-            '<div style="font-family:\'Cormorant Garamond\',serif;font-size:'+(isJung?'14':'14')+'px;line-height:1.9;color:'+(isJung?'#4a2e10':'#3a2810')+';white-space:pre-wrap;">'+esc(t.text)+'</div>'+
-          '</div>';
-        }).join('<div style="height:1px;background:#c8a84012;margin:0 0 18px;"></div>')
+  const turns=conv.filter(function(t){return t.role!=='summary';});
+  const hasSummary=conv.length>0&&conv[0].role==='summary';
+  const firstIsOpening=turns.length>0&&turns[0].role==='jung'&&!hasSummary;
+
+  let body='';
+  if(conv.length===0){
+    body='<div style="text-align:center;padding:8px 0 24px;">'+
+      (S.patternsConvLoading?
+        '<div style="font-family:\'Cormorant Garamond\',serif;font-style:italic;font-size:15px;color:#c4a882;opacity:0.5;">...</div>':
+        '<div style="font-family:\'Cormorant Garamond\',serif;font-style:italic;font-size:17px;color:#c4a882;line-height:1.7;margin:0 auto 24px;max-width:420px;">What has been building across all your entries?</div>'+
+        (S.patternsError?'<div style="font-family:\'Cormorant Garamond\',serif;font-size:13px;color:#d08a8a;margin-bottom:14px;">'+esc(S.patternsError)+'</div>':'')+
+        '<button onclick="S.patternsError=null;invokePatternsJung()" style="background:none;border:1px solid rgba(168,132,74,0.55);color:#c4a882;font-family:\'Cinzel\',serif;font-size:9px;letter-spacing:0.3em;padding:12px 30px;border-radius:2px;cursor:pointer;">BEGIN</button>'
       )+
-      (S.patternsConvLoading?'<div style="padding:8px 0;">'+loadingSpinner('Reading…')+'</div>':'')+
+    '</div>';
+  } else {
+    body='<div style="display:flex;flex-direction:column;gap:28px;">'+
+      (hasSummary?'<div style="text-align:center;"><span style="font-family:\'Cinzel\',serif;font-size:8px;letter-spacing:0.3em;color:#a8844a;opacity:0.35;">· · ·</span></div>':'')+
+      turns.map(function(t,i){
+        const isJung=t.role==='jung';
+        if(i===0&&firstIsOpening){
+          // The opening line: largest text on the page, centred, most whitespace
+          return '<p style="font-family:\'Cormorant Garamond\',serif;font-style:italic;font-size:18px;line-height:1.7;color:#c4a882;text-align:center;max-width:480px;margin:0 auto 12px;">'+esc(t.text)+'</p>';
+        }
+        return '<div style="display:flex;flex-direction:column;align-items:'+(isJung?'flex-start':'flex-end')+';">'+
+          '<div style="'+lab+'">'+(isJung?'MANDALA':'YOU')+'</div>'+
+          '<div style="font-family:\'Cormorant Garamond\',serif;font-size:'+(isJung?'15':'14')+'px;font-style:'+(isJung?'italic':'normal')+';line-height:1.8;color:'+(isJung?'#c4a882':'#b49060')+';max-width:440px;white-space:pre-wrap;word-break:break-word;'+(isJung?'':'text-align:right;')+'">'+esc(t.text)+'</div>'+
+        '</div>';
+      }).join('')+
+      (S.patternsConvLoading?'<div style="display:flex;flex-direction:column;align-items:flex-start;"><div style="'+lab+'">MANDALA</div><div style="font-family:\'Cormorant Garamond\',serif;font-style:italic;font-size:15px;color:#c4a882;opacity:0.4;">...</div></div>':'')+
       '<div id="patterns-conv-bottom"></div>'+
-    '</div>'+
-    // Reply box
-    (conv.length>0&&!S.patternsConvLoading?
-      '<div style="margin-top:10px;display:flex;gap:8px;align-items:flex-end;">'+
-        '<textarea id="patterns-reply-box" placeholder="What do you want to explore?" '+
-          'style="flex:1;background:rgba(252,248,238,0.8);border:1px solid rgba(140,105,40,0.18);border-radius:1px;'+
-          'padding:10px 14px;font-family:\'Cormorant Garamond\',serif;font-size:14px;color:#3a2810;'+
-          'resize:none;min-height:52px;line-height:1.6;outline:none;" '+
+    '</div>';
+  }
+
+  const reply=(conv.length>0&&!S.patternsConvLoading)?
+    '<div style="margin-top:40px;">'+
+      '<div style="width:100%;height:1px;background:#a8844a;opacity:0.15;margin-bottom:20px;"></div>'+
+      '<div style="display:flex;gap:12px;align-items:flex-end;">'+
+        '<textarea id="patterns-reply-box" placeholder="speak what is present..." rows="2" '+
+          'style="flex:1;min-width:0;background:transparent;border:none;border-bottom:1px solid rgba(168,132,74,0.3);outline:none;resize:none;font-family:\'Cormorant Garamond\',serif;font-size:16px;color:#c4a882;line-height:1.7;padding:8px 0;caret-color:#a8844a;border-radius:0;" '+
           'onkeydown="if(event.key===\'Enter\'&&(event.metaKey||event.ctrlKey))sendPatternsReply()" '+
           'oninput="this.style.height=\'auto\';this.style.height=this.scrollHeight+\'px\'"></textarea>'+
-        '<button onclick="sendPatternsReply()" class="btn btn-gold" style="flex-shrink:0;padding:10px 16px;">↵</button>'+
-      '</div>':'')+
+        '<button onclick="sendPatternsReply()" style="background:none;border:none;cursor:pointer;padding:0 0 10px;font-family:\'Cinzel\',serif;font-size:9px;letter-spacing:0.2em;color:#a8844a;opacity:0.85;flex-shrink:0;">SEND</button>'+
+      '</div>'+
+      ((S.mapSessions||[]).length?'':'<div style="text-align:center;margin-top:28px;"><button onclick="startNewMapSession()" style="background:none;border:none;font-family:\'Cinzel\',serif;font-size:8px;letter-spacing:0.2em;color:#a8844a;opacity:0.5;cursor:pointer;">+ NEW READING</button></div>')+
+    '</div>':'';
+
+  return '<div>'+
+    '<div style="width:40px;height:1px;background:#a8844a;opacity:0.3;margin:0 auto 36px;"></div>'+
+    lastSessionNote+
+    body+
+    reply+
+    ((S.mapSessions||[]).length?'<div style="margin-top:44px;">'+buildSessionListPanel()+'</div>':'')+
   '</div>';
 }
 
@@ -5088,87 +5042,187 @@ function buildMapSignal(){
 // Sky data flows silently into Oracle via withAstro() — no separate UI panel
 
 
-function buildPatternsView(){
-  const entriesWithMemory=(S.dreams||[]).filter(d=>d.stages&&d.stages.memoryRecord).length;
-  const totalEntries=(S.dreams||[]).length;
-  const hasNatal=!!S.natalChart;
-  // Fetch gravitational field silently in background if natal chart available — used by Oracle only
-  if(hasNatal&&!S.gravitationalField&&!S.gravitationalFieldLoading){
-    fetchGravitationalField();
-  }
+// ── Patterns page: constellation → what is moving → what has not been met → conversation ──
+let _constTimer=null;
 
-  // Recurring symbols from longitudinal brief
+function openPatterns(){
+  // A brief cached before the server gained the patterns packet is stale — drop it
+  if(_longitudinalBrief&&!_longitudinalBrief.focalPacket){_longitudinalBrief=null;_longitudinalBriefAt=0;}
+  S.showPatterns=true;render();
+  fetchLongitudinalBrief().then(function(b){
+    if(b&&b!==S.longitudinalBrief){S.longitudinalBrief=b;render();}
+  }).catch(function(){});
+}
+
+function _phraseKey(focal){return focal.map(function(f){return f.symbol+':'+f.appearances;}).join(',');}
+
+// One living sentence per focal symbol (Haiku, cached server-side and in localStorage)
+async function loadActivePhrases(){
   const brief=S.longitudinalBrief;
-  const recurringSyms=brief&&brief.recurringSymbols&&brief.recurringSymbols.length?brief.recurringSymbols.slice(0,12):null;
-  const archetypes=brief&&brief.archetypes&&brief.archetypes.length?brief.archetypes.slice(0,5):null;
+  const focal=(brief&&brief.focalPacket)||[];
+  if(!focal.length||S.activePhrasesLoading)return;
+  const key=_phraseKey(focal);
+  try{
+    const c=JSON.parse(localStorage.getItem('mandala_active_phrases')||'null');
+    if(c&&c.key===key&&Date.now()-c.at<6*3600*1000){S.activePhrases=c.phrases;S.activePhrasesKey=key;render();return;}
+  }catch(e){}
+  S.activePhrasesLoading=true;
+  try{
+    const d=await apiCall('/api/symbols/phrases','POST',{symbols:focal});
+    S.activePhrases=(d&&d.phrases)||[];
+    try{localStorage.setItem('mandala_active_phrases',JSON.stringify({key:key,at:Date.now(),phrases:S.activePhrases}));}catch(e){}
+  }catch(e){S.activePhrases=[];}
+  S.activePhrasesKey=key; // set on every path so a failure cannot loop
+  S.activePhrasesLoading=false;
+  render();
+}
 
-  return '<div class="scroll-view page page-dream" style="background:linear-gradient(180deg,#f8f4ec 0%,#f0e8d5 50%,#e8dcc0 100%);">'+
-    '<div style="position:relative;z-index:3;max-width:640px;margin:0 auto;padding:32px 20px 80px;">'+
+function _hashStr(str){let h=2166136261;for(let i=0;i<str.length;i++){h^=str.charCodeAt(i);h=Math.imul(h,16777619);}return h>>>0;}
 
-      // ── Header ──
-      '<div style="margin-bottom:32px;">'+
-        '<button onclick="S.showPatterns=false;render()" style="background:none;border:none;font-family:\'Cinzel\',serif;font-size:8px;letter-spacing:2px;color:#a8844a;cursor:pointer;margin-bottom:24px;display:block;">← Back</button>'+
-        '<div style="font-family:\'Cinzel Decorative\',serif;font-size:20px;color:#6a4820;letter-spacing:2px;margin-bottom:6px;">Patterns</div>'+
-        '<div style="font-family:\'IM Fell English\',serif;font-size:13px;color:#8a6830;font-style:italic;">'+
-          (entriesWithMemory===0?
-            'Your patterns will appear as you record and reflect on your entries.':
-            entriesWithMemory+' entries read across time'+(totalEntries>entriesWithMemory?' · <button onclick="mapArchive()" style="background:none;border:none;font-family:\'IM Fell English\',serif;font-size:13px;font-style:italic;color:#a8844a;cursor:pointer;text-decoration:underline;padding:0;">'+(totalEntries-entriesWithMemory)+' more waiting</button>':''))+
-        '</div>'+
-        // Archive mapping progress
-        (S.archiveMapProgress&&S.archiveMapProgress.current!=='Complete'?
-          '<div style="margin-top:12px;max-width:300px;">'+
-            '<div style="height:2px;background:#c8a84020;border-radius:1px;margin-bottom:6px;">'+
-              '<div style="height:2px;border-radius:1px;background:linear-gradient(90deg,#c9a030,#8b2635);transition:width 0.4s;width:'+Math.round(S.archiveMapProgress.done/S.archiveMapProgress.total*100)+'%;"></div>'+
-            '</div>'+
-            '<div style="font-family:\'IM Fell English\',serif;font-size:11px;font-style:italic;color:#8a683099;">Reading entries… '+S.archiveMapProgress.done+' of '+S.archiveMapProgress.total+'</div>'+
-          '</div>':'')+
-      '</div>'+
+function constellationHover(g){
+  const t=document.getElementById('const-label');if(!t)return;
+  const x=parseFloat(g.getAttribute('data-x')),y=parseFloat(g.getAttribute('data-y'));
+  const left=x>220;
+  t.textContent=g.getAttribute('data-sym')||'';
+  t.setAttribute('text-anchor',left?'end':'start');
+  t.setAttribute('x',left?x-12:x+12);
+  t.setAttribute('y',y+4);
+  t.style.opacity='1';
+  clearTimeout(_constTimer);
+  _constTimer=setTimeout(function(){t.style.opacity='0';},2000);
+}
 
-      // ── Recurring themes ──
-      (recurringSyms?(
-        '<div style="margin-bottom:28px;">'+
-          '<div style="font-family:\'Cinzel\',serif;font-size:8px;letter-spacing:3px;color:#a8844a;text-transform:uppercase;margin-bottom:14px;">What keeps returning</div>'+
-          '<div style="display:flex;gap:8px;flex-wrap:wrap;">'+
-            recurringSyms.map(function(s){
-              const active=S.symbolFilter&&S.symbolFilter.toLowerCase()===s.symbol.toLowerCase();
-              return '<button onclick="setSymbolFilter('+JSON.stringify(active?null:s.symbol)+')" '+
-                'style="background:'+(active?'rgba(139,38,53,0.12)':'rgba(252,246,232,0.9)')+';'+
-                'border:1px solid rgba(139,38,53,'+(active?'0.4':'0.15')+');'+
-                'color:'+(active?'#8b2635':'#5a3818')+';'+
-                'font-family:\'IM Fell English\',serif;font-size:13px;font-style:italic;'+
-                'padding:6px 14px;border-radius:2px;cursor:pointer;transition:all 0.2s;'+
-                'box-shadow:0 1px 4px rgba(60,35,10,0.08);">'+
-                esc(s.symbol)+(s.count>1?'<span style="font-size:10px;opacity:0.5;margin-left:4px;font-style:normal;font-family:\'Cinzel\',serif;">'+s.count+'×</span>':'')+
-              '</button>';
-            }).join('')+
-            (S.symbolFilter?'<button onclick="setSymbolFilter(null)" style="background:none;border:1px solid rgba(200,168,64,0.25);color:#a8844a88;font-family:\'Cinzel\',serif;font-size:8px;letter-spacing:1px;padding:6px 12px;border-radius:2px;cursor:pointer;">✕ clear</button>':'')+
-          '</div>'+
-        '</div>'
-      ):(entriesWithMemory>=3?'':''/* nothing until there are patterns */))+
+function buildConstellationSVG(data,dominant){
+  const size=320,c=size/2,maxR=c*0.85,guideR=maxR*0.6;
+  let marks='';
+  data.forEach(function(s){
+    const dom=s.symbol===dominant;
+    const ang=(_hashStr(s.symbol)%360)*Math.PI/180;
+    // depth 1 = most archetypal = nearest the centre; the most persistent image sits closest in
+    const r=dom?maxR*0.14:maxR*(1-s.depth_score*0.85);
+    const x=c+Math.cos(ang)*r,y=c+Math.sin(ang)*r;
+    const sz=dom?7:Math.min(4+s.frequency*0.4,8);
+    const op=dom?1:Math.max(s.recency_weight*0.9,0.3);
+    marks+='<g data-sym="'+esc(s.symbol)+'" data-x="'+x.toFixed(1)+'" data-y="'+y.toFixed(1)+'" onmouseenter="constellationHover(this)" ontouchstart="constellationHover(this)" style="cursor:pointer;">'+
+      '<circle cx="'+x.toFixed(1)+'" cy="'+y.toFixed(1)+'" r="16" fill="url(#cGlow)"/>'+
+      '<circle cx="'+x.toFixed(1)+'" cy="'+y.toFixed(1)+'" r="'+sz+'" fill="'+(dom?'#8b2635':'#a8844a')+'" opacity="'+op.toFixed(2)+'"/>'+
+      (dom?'<circle cx="'+x.toFixed(1)+'" cy="'+y.toFixed(1)+'" r="'+(sz+4)+'" fill="none" stroke="#8b2635" stroke-width="0.5" stroke-opacity="0.4"/>':'')+
+    '</g>';
+  });
+  return '<svg viewBox="0 0 '+size+' '+size+'" style="width:100%;max-width:'+size+'px;display:block;margin:0 auto;overflow:visible;">'+
+    '<defs>'+
+      '<radialGradient id="cDis" cx="50%" cy="50%" r="50%"><stop offset="60%" stop-color="#f8f4ec" stop-opacity="0"/><stop offset="100%" stop-color="#f8f4ec" stop-opacity="1"/></radialGradient>'+
+      '<radialGradient id="cGlow" cx="50%" cy="50%" r="50%"><stop offset="0%" stop-color="#a8844a" stop-opacity="0.15"/><stop offset="100%" stop-color="#a8844a" stop-opacity="0"/></radialGradient>'+
+    '</defs>'+
+    '<circle cx="'+c+'" cy="'+c+'" r="'+guideR+'" fill="none" stroke="#a8844a" stroke-width="0.5" stroke-opacity="0.13" stroke-dasharray="2 4"/>'+
+    '<circle cx="'+c+'" cy="'+c+'" r="'+maxR+'" fill="none" stroke="#a8844a" stroke-width="0.5" stroke-opacity="0.06"/>'+
+    marks+
+    '<circle cx="'+c+'" cy="'+c+'" r="'+c+'" fill="url(#cDis)" style="pointer-events:none;"/>'+
+    '<text id="const-label" x="0" y="0" font-family="IM Fell English, serif" font-style="italic" font-size="11" fill="#a8844a" style="opacity:0;transition:opacity 0.6s ease;pointer-events:none;"></text>'+
+  '</svg>';
+}
 
-      // ── Figures that have appeared ──
-      (archetypes&&archetypes.length?(
-        '<div style="margin-bottom:28px;">'+
-          '<div style="font-family:\'Cinzel\',serif;font-size:8px;letter-spacing:3px;color:#a8844a;text-transform:uppercase;margin-bottom:14px;">Figures that have appeared</div>'+
-          '<div style="display:flex;gap:8px;flex-wrap:wrap;">'+
-            archetypes.map(function(a){
-              return '<div style="background:rgba(252,246,232,0.9);border:1px solid rgba(100,70,30,0.12);padding:6px 14px;border-radius:2px;'+
-                'font-family:\'IM Fell English\',serif;font-size:13px;font-style:italic;color:#5a3818;'+
-                'box-shadow:0 1px 4px rgba(60,35,10,0.06);">'+
-                esc(a.name)+(a.count>1?'<span style="font-size:10px;opacity:0.5;margin-left:4px;font-style:normal;font-family:\'Cinzel\',serif;">'+a.count+'×</span>':'')+
-              '</div>';
-            }).join('')+
-          '</div>'+
-        '</div>'
-      ):'')+
-
-      // ── Conversation — the main experience ──
-      buildPatternsConversationPanel()+
-
+function buildUnmetPanel(brief){
+  const entries=[];
+  ((brief&&brief.arrestedMoments)||[]).slice(0,2).forEach(function(m){
+    entries.push({image:m.image,sentence:'This image came and the conversation moved on. Something in it hasn’t finished.'});
+  });
+  if(entries.length<2){
+    ((brief&&brief.onceOnlySymbols)||[]).slice(0,2-entries.length).forEach(function(s){
+      entries.push({image:s.symbol,sentence:'It appeared once and was not returned to.'});
+    });
+  }
+  if(!entries.length)return'';
+  return '<div style="margin-bottom:44px;padding:0 16px;">'+
+    '<div style="font-family:\'Cinzel\',serif;font-size:9px;letter-spacing:0.25em;color:#a8844a;opacity:0.5;margin-bottom:28px;">WHAT HAS NOT BEEN MET</div>'+
+    '<div style="display:flex;flex-direction:column;gap:28px;">'+
+      entries.map(function(e){
+        return '<div>'+
+          '<div style="font-family:\'Cormorant Garamond\',serif;font-style:italic;font-size:15px;color:#c4a882;margin-bottom:6px;line-height:1.5;word-break:break-word;">'+esc(e.image)+'</div>'+
+          '<div style="font-family:\'Cormorant Garamond\',serif;font-size:13px;color:#9a7a5a;line-height:1.9;">'+esc(e.sentence)+'</div>'+
+        '</div>';
+      }).join('')+
     '</div>'+
   '</div>';
 }
 
+function buildPatternsView(){
+  const dreams=S.dreams||[];
+  const hasRec=function(d){return !!(d.stages&&d.stages.memoryRecord);};
+  const hasText=function(d){return !!(d.stages&&d.stages.journal&&String(d.stages.journal).trim());};
+  const read=dreams.filter(hasRec).length;
+  const waiting=dreams.filter(function(d){return !hasRec(d)&&hasText(d);}).length;   // processable by mapArchive
+  const imageOnly=dreams.filter(function(d){return !hasRec(d)&&!hasText(d);}).length; // nothing to read — never "waiting"
+  // Fetch gravitational field silently in background if natal chart available — used by Jung/Oracle only
+  if(S.natalChart&&!S.gravitationalField&&!S.gravitationalFieldLoading){fetchGravitationalField();}
+
+  const brief=S.longitudinalBrief||null;
+  const focal=(brief&&brief.focalPacket)||[];
+  const cdata=(brief&&brief.constellationData)||[];
+  const dominant=(brief&&brief.dominantSymbol)||null;
+  if(focal.length&&S.activePhrasesKey!==_phraseKey(focal)&&!S.activePhrasesLoading){setTimeout(loadActivePhrases,0);}
+
+  const progress=(S.archiveMapProgress&&S.archiveMapProgress.current!=='Complete'?
+    '<div style="margin:14px auto 0;max-width:260px;">'+
+      '<div style="height:2px;background:#c8a84020;border-radius:1px;margin-bottom:6px;">'+
+        '<div style="height:2px;border-radius:1px;background:linear-gradient(90deg,#c9a030,#8b2635);transition:width 0.4s;width:'+Math.round(S.archiveMapProgress.done/Math.max(1,S.archiveMapProgress.total)*100)+'%;"></div>'+
+      '</div>'+
+      '<div style="font-family:\'IM Fell English\',serif;font-size:11px;font-style:italic;color:#8a683099;">Reading entries… '+S.archiveMapProgress.done+' of '+S.archiveMapProgress.total+'</div>'+
+    '</div>':'');
+
+  const countLine=(read===0?
+    'Your patterns will appear as you record and reflect on your entries.':
+    read+' entries read across time'+
+      (imageOnly>0?' · '+imageOnly+' image-only':'')+
+      (waiting>0?' · <button onclick="mapArchive()" style="background:none;border:none;font-family:\'IM Fell English\',serif;font-size:12px;font-style:italic;color:#8a6830;cursor:pointer;text-decoration:underline;padding:0;">'+waiting+' more waiting</button>':''));
+
+  // Panel 1 — header + constellation
+  const header='<div style="background:#f8f4ec;padding:24px 24px 28px;text-align:center;position:relative;">'+
+    '<button onclick="S.showPatterns=false;render()" style="position:absolute;left:20px;top:22px;background:none;border:none;font-family:\'Cinzel\',serif;font-size:9px;letter-spacing:2px;color:#a8844a;cursor:pointer;padding:6px 0;">← Back</button>'+
+    '<h1 style="font-family:\'Cinzel Decorative\',serif;font-weight:400;font-size:18px;letter-spacing:0.3em;color:#6a4820;margin:40px 0 12px;">PATTERNS</h1>'+
+    '<div style="font-family:\'IM Fell English\',serif;font-size:12px;font-style:italic;color:#a8844a;">'+countLine+'</div>'+
+    progress+
+  '</div>';
+
+  const constellation=cdata.length?
+    '<div style="background:#f8f4ec;padding:8px 24px 40px;">'+
+      buildConstellationSVG(cdata,dominant)+
+      '<div style="font-family:\'Cinzel\',serif;font-size:9px;letter-spacing:0.2em;color:#a8844a;text-align:center;margin-top:16px;opacity:0.75;">YOUR INNER CONSTELLATION ACROSS TIME</div>'+
+    '</div>':
+    (read>0?'<div style="background:#f8f4ec;padding:8px 24px 40px;text-align:center;font-family:\'IM Fell English\',serif;font-style:italic;font-size:13px;color:#a8844a;opacity:0.8;">The constellation forms as entries are read.</div>':'');
+
+  // Panel 2 — what is moving
+  const phrases=S.activePhrases||[];
+  let moving='';
+  if(focal.length){
+    moving='<div style="background:#f8f4ec;height:1px;"><div style="width:40px;height:1px;background:#a8844a;opacity:0.5;margin:0 auto;"></div></div>'+
+      '<div style="background:#f0e8d5;padding:32px 40px;">'+
+        '<div style="font-family:\'Cinzel\',serif;font-size:9px;letter-spacing:0.25em;color:#a8844a;margin-bottom:28px;opacity:0.85;">WHAT IS MOVING</div>'+
+        (phrases.length?
+          '<div style="display:flex;flex-direction:column;gap:20px;">'+
+            phrases.map(function(p){
+              return '<div>'+
+                '<div style="font-family:\'IM Fell English\',serif;font-style:italic;font-size:14px;color:#6a4820;margin-bottom:4px;line-height:1.4;word-break:break-word;">'+esc(p.symbol)+'</div>'+
+                '<div style="font-family:\'Cormorant Garamond\',serif;font-size:14px;color:#8a6830;line-height:1.7;">'+esc(p.phrase)+'</div>'+
+              '</div>';
+            }).join('')+
+          '</div>':
+          '<div style="font-family:\'IM Fell English\',serif;font-style:italic;font-size:13px;color:#8a683099;">reading across time…</div>')+
+      '</div>';
+  }
+  const gradFrom=focal.length?'#f0e8d5':'#f8f4ec';
+
+  // Panels 3 + 4 — dark ground: what has not been met, then the conversation
+  const dark='<div style="background:linear-gradient(to bottom,'+gradFrom+',#2a1a08);height:80px;"></div>'+
+    '<div style="background:#2a1a08;padding:8px 24px 96px;">'+
+      '<div style="max-width:560px;margin:0 auto;">'+
+        buildUnmetPanel(brief)+
+        buildPatternsConversationPanel()+
+      '</div>'+
+    '</div>';
+
+  return '<div class="scroll-view page page-dream" style="background:#f8f4ec;">'+header+constellation+moving+dark+'</div>';
+}
 
 function redBookPageBorder(){
   return '<svg style="position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:1;" viewBox="0 0 100 100" preserveAspectRatio="none">'+
@@ -6367,7 +6421,7 @@ function buildHome(){
           <span style="font-family:'Cinzel',serif;font-size:8px;letter-spacing:3px;text-transform:uppercase;color:#1e3878;">${t('archive')}</span>
           <span style="font-size:7px;opacity:0.42;margin-top:3px;font-family:'IM Fell English',serif;font-style:italic;letter-spacing:1px;color:#1e3878;"></span>
         </button>
-        <button onclick="S.showPatterns=true;render()" style="display:flex;flex-direction:column;align-items:center;justify-content:center;padding:20px 8px;min-height:92px;cursor:pointer;border:none;background:transparent;position:relative;transition:all 0.3s;">
+        <button onclick="openPatterns()" style="display:flex;flex-direction:column;align-items:center;justify-content:center;padding:20px 8px;min-height:92px;cursor:pointer;border:none;background:transparent;position:relative;transition:all 0.3s;">
           ${leafBorderSVG(145,85,28)}
           ${leafBorderSVGBottom(145,85,28)}
           <span style="font-size:20px;margin-bottom:6px;display:block;color:#7a4810;">⊙</span>
