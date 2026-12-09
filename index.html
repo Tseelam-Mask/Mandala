@@ -1167,6 +1167,7 @@ async function fetchLongitudinalBrief(){
     if(data.success){
       _longitudinalBrief=data;
       _longitudinalBriefAt=now;
+      try{localStorage.setItem('mandala_brief_cache',JSON.stringify({at:now,data:data}));}catch(e){}
       return data;
     }
   }catch(e){console.warn('Longitudinal brief fetch failed:',e.message);}
@@ -1406,7 +1407,7 @@ function inferEntryType(r){
 }
 function getEmail(){return localStorage.getItem('mandala_email');}
 function setAuth(token,email){localStorage.setItem('mandala_token',token);localStorage.setItem('mandala_email',email);}
-function clearAuth(){localStorage.removeItem('mandala_token');localStorage.removeItem('mandala_email');}
+function clearAuth(){localStorage.removeItem('mandala_token');localStorage.removeItem('mandala_email');localStorage.removeItem('mandala_brief_cache');localStorage.removeItem('mandala_archive_tried');localStorage.removeItem('mandala_active_phrases');}
 
 async function apiCall(path,method,body,auth=true,redirectOnExpiry=false){
   const headers={'Content-Type':'application/json'};
@@ -1629,11 +1630,19 @@ async function extractMemoryRecord(){
 // ── BATCH RETROACTIVE EXTRACTION ─────────────────────────────────────────
 // Maps all archive entries that have a journal but no memoryRecord yet.
 // Runs sequentially to avoid rate-limiting. Tracks progress in S.archiveMapProgress.
-async function mapArchive(){
-  // Only process entries that don't have a memoryRecord yet (incremental)
-  const all=(S.dreams||[]).filter(d=>d.stages&&d.stages.journal&&d.stages.journal.trim()&&!d.stages.memoryRecord);
+function _archiveTriedLoad(){try{return JSON.parse(localStorage.getItem('mandala_archive_tried')||'{}');}catch(e){return{};}}
+function _archiveTriedSave(m){try{localStorage.setItem('mandala_archive_tried',JSON.stringify(m));}catch(e){}}
+async function mapArchive(silent){
+  silent=silent===true;
+  // Only process entries that don't have a memoryRecord yet (incremental).
+  // Automatic runs skip entries already attempted in the last 7 days, so a failing entry is not retried on every load.
+  const tried=_archiveTriedLoad();
+  const WEEK=7*24*3600*1000;
+  const all=(S.dreams||[]).filter(d=>d.stages&&d.stages.journal&&d.stages.journal.trim()&&!d.stages.memoryRecord&&!(silent&&tried[d.id]&&Date.now()-tried[d.id]<WEEK));
   if(all.length===0){S.archiveMapProgress=null;render();return;}
-  S.archiveMapProgress={total:all.length,done:0,current:'',failed:0};
+  all.forEach(d=>{tried[d.id]=Date.now();});
+  _archiveTriedSave(tried);
+  S.archiveMapProgress={total:all.length,done:0,current:'',failed:0,silent:silent};
   render();
   const entryLabels={dream:'Dream',sign:'Synchronicity',vision:'Vision',feeling:'Feeling',journal:'Waking Journal'};
   for(let i=0;i<all.length;i++){
@@ -5042,6 +5051,12 @@ function openPatterns(){
   // A brief cached before the server gained the patterns packet is stale — drop it
   if(_longitudinalBrief&&!_longitudinalBrief.focalPacket){_longitudinalBrief=null;_longitudinalBriefAt=0;}
   S.constPulsed=false;S.patternsAutoTried=false;
+  // Preload the last brief so the page appears instantly; the fresh one replaces it quietly
+  if(!S.longitudinalBrief){
+    try{const c=JSON.parse(localStorage.getItem('mandala_brief_cache')||'null');
+      if(c&&c.data&&c.data.focalPacket){S.longitudinalBrief=c.data;if(!_longitudinalBrief){_longitudinalBrief=c.data;_longitudinalBriefAt=0;}}
+    }catch(e){}
+  }
   S.showPatterns=true;render();
   fetchLongitudinalBrief().then(function(b){
     if(b&&b!==S.longitudinalBrief){S.longitudinalBrief=b;render();}
@@ -5216,11 +5231,11 @@ function buildPatternsView(){
 
   // Quiet background work — the person never sees a queue
   if((focal.length||unmetItems.length)&&S.activePhrasesKey!==_phraseKey(focal,unmetItems)&&!S.activePhrasesLoading){setTimeout(loadActivePhrases,0);}
-  if(waiting>0&&!S.archiveAutoTried&&!S.archiveMapProgress&&getToken()&&!S.isGuest){S.archiveAutoTried=true;setTimeout(mapArchive,0);}
+  if(waiting>0&&!S.archiveAutoTried&&!S.archiveMapProgress&&getToken()&&!S.isGuest){S.archiveAutoTried=true;setTimeout(function(){mapArchive(true);},0);}
   // Mandala has already spoken when you arrive: open the reading automatically the first time
   if(conv.length===0&&focal.length&&!S.patternsConvLoading&&!S.patternsAutoTried&&getToken()&&!S.isGuest){S.patternsAutoTried=true;setTimeout(invokePatternsJung,0);}
 
-  const progress=(S.archiveMapProgress&&S.archiveMapProgress.current!=='Complete'?
+  const progress=(S.archiveMapProgress&&!S.archiveMapProgress.silent&&S.archiveMapProgress.current!=='Complete'?
     '<div style="margin:14px auto 0;max-width:260px;">'+
       '<div style="height:2px;background:#c8a84020;border-radius:1px;margin-bottom:6px;">'+
         '<div style="height:2px;border-radius:1px;background:linear-gradient(90deg,#c9a030,#8b2635);transition:width 0.4s;width:'+Math.round(S.archiveMapProgress.done/Math.max(1,S.archiveMapProgress.total)*100)+'%;"></div>'+
