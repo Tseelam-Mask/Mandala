@@ -1665,11 +1665,11 @@ async function mapArchive(silent){
   const tried=_archiveTriedLoad();
   const WEEK=7*24*3600*1000;
   const all=(S.dreams||[]).filter(d=>d.stages&&d.stages.journal&&d.stages.journal.trim()&&!d.stages.memoryRecord&&!(silent&&tried[d.id]&&Date.now()-tried[d.id]<WEEK));
-  if(all.length===0){S.archiveMapProgress=null;render();return;}
+  if(all.length===0){S.archiveMapProgress=null;if(!silent)render();return;}
   all.forEach(d=>{tried[d.id]=Date.now();});
   _archiveTriedSave(tried);
   S.archiveMapProgress={total:all.length,done:0,current:'',failed:0,silent:silent};
-  render();
+  if(!silent)render();
   const entryLabels={dream:'Dream',sign:'Synchronicity',vision:'Vision',feeling:'Feeling',journal:'Waking Journal'};
   for(let i=0;i<all.length;i++){
     const d=all[i];
@@ -1677,7 +1677,7 @@ async function mapArchive(silent){
     const label=entryLabels[entryType]||'Entry';
     S.archiveMapProgress.current=label+': "'+d.stages.journal.slice(0,40)+(d.stages.journal.length>40?'…':'')+'"';
     S.archiveMapProgress.done=i;
-    render();
+    if(!silent)render();
     try{
       const conv=(d.stages.conversation||[]).map(t=>`${t.role==='jung'?'Jung':'Dreamer'}: ${t.text}`).join('\n\n');
       const journalLine=`${label}: "${d.stages.journal}"\n\n`;
@@ -1711,11 +1711,11 @@ async function mapArchive(silent){
   }
   S.archiveMapProgress.done=all.length;
   S.archiveMapProgress.current='Complete';
-  render();
+  if(!silent)render();
   // Index new symbols on the server, then refresh the longitudinal brief
   // Don't block UI on symbol indexing — clear progress immediately, run in background
   S.archiveMapProgress=null;
-  render();
+  if(!silent)render();
   // Fire-and-forget: index symbols then refresh patterns
   (async()=>{
     try{
@@ -1737,7 +1737,7 @@ async function mapArchive(silent){
       const fresh=await fetchLongitudinalBrief();
       if(fresh){S.longitudinalBrief=fresh;}
     }catch(e){}
-    render();
+    if(!S.showPatterns)render();   // never redraw the card page under someone's finger
   })();
 }
 
@@ -5094,9 +5094,7 @@ function openPatterns(){
     }catch(e){}
   }
   S.showPatterns=true;render();
-  fetchLongitudinalBrief().then(function(b){
-    if(b&&b!==S.longitudinalBrief){S.longitudinalBrief=b;render();}
-  }).catch(function(){});
+  fetchLongitudinalBrief().then(function(b){if(b)S.longitudinalBrief=b;}).catch(function(){});   // no re-render: the card page must hold still
 }
 
 // Images that were left unreturned: arrested moments first, then once-only symbols (max 2)
@@ -5352,16 +5350,18 @@ function cgRender(f){
   S.cards.fresh=f||null;render();
   clearTimeout(_cgT);_cgT=setTimeout(function(){S.cards.fresh=null;},1700);
 }
+function _cgTimeout(p,ms){return Promise.race([p,new Promise(function(_,rej){setTimeout(function(){rej(new Error('timeout'));},ms);})]);}
 async function cardsFlip(){
   const C=S.cards;if(!C||C.stage!==0||C.drawing)return;
+  C.date=_cgLocalDate();                       // never depend on the state load having finished
   C.drawing=true;C.error=null;render();
   try{
-    const d=await apiCall('/api/cards/draw','POST',{date:C.date});
+    const d=await _cgTimeout(apiCall('/api/cards/draw','POST',{date:C.date}),30000);
     C.session=d.session;C.stage=1;C.drawing=false;cgRender('flip');
   }catch(e){
     C.drawing=false;
     if(/already played/i.test(e.message)){await cardsLoad();return;}
-    C.error=/No cards/i.test(e.message)?'Your cards begin once your entries have been read.':'The card would not turn. Try again.';render();
+    C.error=/No cards/i.test(e.message)?'Your cards begin once your entries have been read.':(e.message==='timeout'?'The card is slow to turn. Tap it again.':'The card would not turn. Try again.');render();
   }
 }
 async function cardsChoose(i){
@@ -5370,7 +5370,7 @@ async function cardsChoose(i){
   C.choiceIdx=i;C.stage=2;C.error=null;cgRender('choose');
   const t0=Date.now();
   try{
-    const d=await apiCall('/api/cards/choose','POST',{sessionId:C.session.id,choice:choice});
+    const d=await _cgTimeout(apiCall('/api/cards/choose','POST',{sessionId:C.session.id,choice:choice}),45000);
     const wait=Math.max(0,2400-(Date.now()-t0));
     await new Promise(function(r){setTimeout(r,wait);});
     C.reflection=d.reflection;C.gift=d.gift;C.patternCard=d.patternCard||null;C.total=d.total;
@@ -5387,7 +5387,7 @@ async function cardsChoose(i){
     setTimeout(tick,1900);
   }catch(e){
     if(/already played/i.test(e.message)){await cardsLoad();return;}
-    C.choiceIdx=null;C.stage=1;C.error='The card would not turn. Try again.';render();
+    C.choiceIdx=null;C.stage=1;C.error=(e.message==='timeout'?'That is taking a while. Tap a card again.':'The card would not turn. Try again.');render();
   }
 }
 function cardsAgain(){
