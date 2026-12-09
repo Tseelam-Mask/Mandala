@@ -48,6 +48,31 @@ html,body{
 }
 #app{min-height:100vh;padding-top:env(safe-area-inset-top);padding-bottom:env(safe-area-inset-bottom);}
 .scroll-view{min-height:100vh;overflow-y:auto;overflow-x:hidden;-webkit-overflow-scrolling:touch;}
+/* ── Card game ── */
+.cg-main{position:relative;width:210px;height:300px;max-width:62vw;max-height:calc(62vw*1.4286);}
+.cg-mini{position:relative;width:100px;height:140px;flex:0 0 auto;}
+.cg-gold{position:relative;width:280px;max-width:84vw;height:120px;border:1px solid #c9a84a;border-radius:8px;background:#1c140a;box-shadow:0 0 22px rgba(201,168,74,0.22);}
+.cg-gold.cg-open{height:auto;padding:22px 22px;text-align:center;}
+.cg-black{position:relative;width:280px;max-width:84vw;height:120px;border:1px solid #bdb39a;border-radius:8px;background:#0a0806;box-shadow:0 0 0 2px #0a0806,0 0 0 3px #4a4234;}
+.cg-black.cg-open{height:auto;padding:22px 22px;text-align:left;}
+.cg-back{position:absolute;inset:0;border:1px solid #8a6830;border-radius:8px;background:#1c140a;overflow:hidden;}
+.cg-face{border:1px solid #8a6830;border-radius:8px;background:#1c140a;text-align:center;box-sizing:border-box;}
+.cg-face svg{margin:0 auto;}
+.cg-main.cg-face,.cg-mini.cg-face{display:flex;flex-direction:column;align-items:center;}
+.cg-tap{cursor:pointer;-webkit-tap-highlight-color:transparent;}
+.cg-shimmer{position:absolute;inset:0;background:linear-gradient(115deg,transparent 35%,rgba(232,200,110,0.18) 50%,transparent 65%);background-size:250% 100%;animation:cgShim 3.6s ease-in-out infinite;pointer-events:none;}
+.cg-note{font-family:'Cormorant Garamond',serif;font-style:italic;font-size:16px;color:#8a6a38;text-align:center;margin:26px 26px 0;}
+.cg-spread{display:flex;flex-direction:row;overflow-x:auto;padding:6px 8px 12px 30px;-webkit-overflow-scrolling:touch;}
+.cg-sc{flex:0 0 auto;width:66px;height:98px;margin-left:-22px;padding-top:8px;box-sizing:border-box;text-align:center;border:1px solid #6a5028;border-radius:6px;background:#1c140a;box-shadow:-4px 0 8px rgba(0,0,0,0.45);cursor:pointer;transition:transform .2s;}
+.cg-sc-on{transform:translateY(-8px);border-color:#c9a84a;}
+.cg-sc svg{margin:0 auto;}
+.cg-flipin{animation:cgFlip .7s cubic-bezier(.3,.7,.3,1);}
+.cg-fadein{animation:cgFade 1.4s ease both;}
+.cg-rise{animation:cgRise 1.1s cubic-bezier(.2,.8,.2,1) both;}
+@keyframes cgShim{0%{background-position:150% 0}60%,100%{background-position:-50% 0}}
+@keyframes cgFlip{from{transform:perspective(700px) rotateY(90deg);opacity:.2}to{transform:perspective(700px) rotateY(0);opacity:1}}
+@keyframes cgFade{from{opacity:0}to{opacity:1}}
+@keyframes cgRise{from{transform:translateY(140px);opacity:0}to{transform:translateY(0);opacity:1}}
 
 /* ── PAGE BACKGROUNDS — Dalí dreamscape ─────────────────── */
 .page-home,.page-dream,.page-archive,.page-patterns,.page-login{
@@ -5050,7 +5075,9 @@ let _constTimer=null;
 function openPatterns(){
   // A brief cached before the server gained the patterns packet is stale — drop it
   if(_longitudinalBrief&&!_longitudinalBrief.focalPacket){_longitudinalBrief=null;_longitudinalBriefAt=0;}
-  S.constPulsed=false;S.patternsAutoTried=false;
+  S.constPulsed=false;S.patternsAutoTried=false;S.patternsDeep=false;
+  if(S.cards){S.cards.openHist=null;}
+  cardsLoad();
   // Preload the last brief so the page appears instantly; the fresh one replaces it quietly
   if(!S.longitudinalBrief){
     try{const c=JSON.parse(localStorage.getItem('mandala_brief_cache')||'null');
@@ -5213,7 +5240,194 @@ function buildPastReadingsRow(){
 
 function getPatternsConv(){return S.patternsConv||loadPatternsConversation();}
 
-function buildPatternsView(){
+// ── CARD GAME — the Patterns page ─────────────────────────────────────────────
+// One card a day: flip, choose (approach / watch / leave), receive a reflection and a gift.
+// Every third play a black-edged card names the deeper pattern. The old long reading is "Go deeper".
+let _cgT=null;
+function _cgLocalDate(){const d=new Date();const p=function(n){return String(n).padStart(2,'0');};return d.getFullYear()+'-'+p(d.getMonth()+1)+'-'+p(d.getDate());}
+function _cgRoman(n){if(!n)return'';const m=[[1000,'M'],[900,'CM'],[500,'D'],[400,'CD'],[100,'C'],[90,'XC'],[50,'L'],[40,'XL'],[10,'X'],[9,'IX'],[5,'V'],[4,'IV'],[1,'I']];let o='';m.forEach(function(x){while(n>=x[0]){o+=x[1];n-=x[0];}});return o;}
+function _cgTitle(sym){const t=String(sym||'').trim();const w=t.replace(/(^|\s)(\S)/g,function(_,a,b){return a+b.toUpperCase();});return /^the\s/i.test(t)?w:'The '+w;}
+function _cgHash(s){let h=2166136261;for(let i=0;i<s.length;i++){h^=s.charCodeAt(i);h=Math.imul(h,16777619);}return h>>>0;}
+function _cgRng(seed){let a=seed>>>0;return function(){a|=0;a=(a+0x6D2B79F5)|0;let t=Math.imul(a^(a>>>15),1|a);t=(t+Math.imul(t^(t>>>7),61|t))^t;return((t^(t>>>14))>>>0)/4294967296;};}
+function cgSigil(name,size,col){
+  const r=_cgRng(_cgHash(String(name).toLowerCase()));
+  const k=3+Math.floor(r()*6), rings=1+Math.floor(r()*3);
+  const petalLen=36+r()*18, petalW=9+r()*15, inner=12+r()*10, tip=Math.floor(r()*3), rot=r()*Math.PI;
+  const st=col||'#c9a84a';
+  let p='<circle cx="100" cy="100" r="88" fill="none" stroke="'+st+'" stroke-width="1" opacity=".8"/>';
+  for(let i=0;i<rings;i++){p+='<circle cx="100" cy="100" r="'+[78,66,54][i]+'" fill="none" stroke="'+st+'" stroke-width=".6" opacity="'+(0.45-i*0.1)+'"'+(i===1?' stroke-dasharray="2 4"':'')+'/>';}
+  for(let i=0;i<k;i++){
+    const a=rot+i*2*Math.PI/k, ca=Math.cos(a), sa=Math.sin(a), px=-sa, py=ca;
+    const x0=100+ca*inner, y0=100+sa*inner, x1=100+ca*(inner+petalLen), y1=100+sa*(inner+petalLen);
+    const mx=100+ca*(inner+petalLen*0.55), my=100+sa*(inner+petalLen*0.55);
+    p+='<path d="M'+x0.toFixed(1)+' '+y0.toFixed(1)+' Q'+(mx+px*petalW).toFixed(1)+' '+(my+py*petalW).toFixed(1)+' '+x1.toFixed(1)+' '+y1.toFixed(1)+' Q'+(mx-px*petalW).toFixed(1)+' '+(my-py*petalW).toFixed(1)+' '+x0.toFixed(1)+' '+y0.toFixed(1)+'Z" fill="none" stroke="'+st+'" stroke-width="1.1" stroke-linejoin="round"/>';
+    const tx=100+ca*(inner+petalLen+8), ty=100+sa*(inner+petalLen+8);
+    if(tip===0)p+='<circle cx="'+tx.toFixed(1)+'" cy="'+ty.toFixed(1)+'" r="2.6" fill="'+st+'"/>';
+    else if(tip===1)p+='<path d="M'+(tx+ca*4).toFixed(1)+' '+(ty+sa*4).toFixed(1)+' L'+(tx+px*3).toFixed(1)+' '+(ty+py*3).toFixed(1)+' L'+(tx-ca*4).toFixed(1)+' '+(ty-sa*4).toFixed(1)+' L'+(tx-px*3).toFixed(1)+' '+(ty-py*3).toFixed(1)+'Z" fill="none" stroke="'+st+'" stroke-width="1"/>';
+  }
+  p+='<circle cx="100" cy="100" r="3" fill="'+st+'"/>';
+  return '<svg viewBox="0 0 200 200" width="'+size+'" height="'+size+'" style="display:block;">'+p+'</svg>';
+}
+function _cgBackSVG(){
+  let sp='';for(let i=0;i<12;i++){const a=i*Math.PI/6;sp+='<line x1="'+(105+Math.cos(a)*26).toFixed(1)+'" y1="'+(150+Math.sin(a)*26).toFixed(1)+'" x2="'+(105+Math.cos(a)*58).toFixed(1)+'" y2="'+(150+Math.sin(a)*58).toFixed(1)+'" stroke="#c9a84a" stroke-width=".7" opacity=".6"/>';}
+  return '<svg viewBox="0 0 210 300" width="100%" height="100%" style="position:absolute;inset:0;">'+
+    '<rect x="10" y="10" width="190" height="280" rx="8" fill="none" stroke="#c9a84a" stroke-width=".8" opacity=".55"/>'+
+    '<rect x="18" y="18" width="174" height="264" rx="5" fill="none" stroke="#c9a84a" stroke-width=".4" opacity=".4"/>'+
+    '<circle cx="105" cy="150" r="64" fill="none" stroke="#c9a84a" stroke-width=".7" opacity=".6"/>'+
+    '<circle cx="105" cy="150" r="22" fill="none" stroke="#c9a84a" stroke-width=".7" opacity=".7"/>'+sp+
+    '<rect x="75" y="120" width="60" height="60" fill="none" stroke="#c9a84a" stroke-width=".6" opacity=".5" transform="rotate(45 105 150)"/>'+
+    '<circle cx="105" cy="150" r="2.5" fill="#c9a84a"/></svg>';
+}
+function _cgBlackBackSVG(){
+  return '<svg viewBox="0 0 210 120" width="100%" height="100%" style="position:absolute;inset:0;">'+
+    '<circle cx="105" cy="60" r="26" fill="none" stroke="#8a7a60" stroke-width=".7" opacity=".7"/>'+
+    '<circle cx="105" cy="60" r="10" fill="none" stroke="#8a7a60" stroke-width=".7" opacity=".7"/>'+
+    '<circle cx="105" cy="60" r="2" fill="#8a7a60"/></svg>';
+}
+
+async function cardsLoad(){
+  const C=S.cards||(S.cards={stage:0,loaded:false});
+  if(!getToken()||S.isGuest){C.loaded=true;render();return;}
+  const date=_cgLocalDate();
+  try{
+    const d=await apiCall('/api/cards/state?date='+date,'GET');
+    const wasPlaying=C.date===date&&C.stage>=1&&C.stage<=4&&!d.today;
+    C.date=date;C.total=d.total||0;C.history=d.history||[];C.black=d.black||[];C.draw=d.draw||null;C.loaded=true;C.error=null;
+    if(d.today){
+      C.today=d.today;C.reflection=d.today.reflection;C.gift=d.today.gift;C.choice=d.today.choice;C.symbol=d.today.symbol;
+      C.blackReading=d.todayBlack?d.todayBlack.reflection:null;
+      if(C.stage<5)C.stage=C.blackReading?7:5;
+    }else if(!wasPlaying){C.stage=0;C.choice=null;C.today=null;C.reflection=null;C.gift=null;C.blackReading=null;}
+  }catch(e){C.loaded=true;C.error=e.message;}
+  render();
+}
+function cgRender(f){
+  S.cards.fresh=f||null;render();
+  clearTimeout(_cgT);_cgT=setTimeout(function(){S.cards.fresh=null;},1700);
+}
+function cardsFlip(){
+  const C=S.cards;if(!C||!C.draw||C.stage!==0)return;
+  C.stage=1;cgRender('flip');
+}
+async function cardsChoose(c){
+  const C=S.cards;if(!C||C.stage!==1)return;
+  C.choice=c;C.stage=2;C.error=null;cgRender('choose');
+  const t0=Date.now();
+  try{
+    const d=await apiCall('/api/cards/play','POST',{date:C.date,choice:c});
+    const wait=Math.max(0,2300-(Date.now()-t0));
+    await new Promise(function(r){setTimeout(r,wait);});
+    C.symbol=d.symbol;C.reflection=d.reflection;C.gift=d.gift;C.blackReading=d.black?d.black.reading:null;C.total=d.total;
+    C.history=(C.history||[]).concat([{date:C.date,symbol:d.symbol,choice:c,reflection:d.reflection,gift:d.gift}]);
+    if(d.black)C.black=(C.black||[]).concat([{date:C.date,reflection:d.black.reading}]);
+    C.stage=3;cgRender('reflect');
+    setTimeout(function(){if(S.cards.stage===3){S.cards.stage=4;cgRender('gold');}},1700);
+  }catch(e){
+    if(/already played/i.test(e.message)){C.stage=0;await cardsLoad();return;}
+    C.choice=null;C.stage=1;C.error='The card would not turn. Try again.';render();
+  }
+}
+function cardsOpenGift(){
+  const C=S.cards;if(!C||C.stage!==4)return;
+  C.stage=5;cgRender('giftopen');
+  if(C.blackReading)setTimeout(function(){if(S.cards.stage===5){S.cards.stage=6;cgRender('black');}},2200);
+}
+function cardsOpenBlack(){
+  const C=S.cards;if(!C||C.stage!==6)return;
+  C.stage=7;cgRender('blackopen');
+}
+function cardsGoDeeper(){
+  const C=S.cards||{};
+  const seed=[C.reflection,C.gift].filter(Boolean).join(' ');
+  if(seed&&loadPatternsConversation().length===0){
+    const conv=[{role:'jung',text:seed}];
+    savePatternsConversation(conv);S.patternsConv=conv;
+  }
+  S.patternsAutoTried=true;S.patternsDeep=true;render();
+  setTimeout(function(){const e=document.getElementById('patterns-conv-anchor');if(e)e.scrollIntoView({behavior:'smooth',block:'center'});},200);
+}
+function cardsOpenHist(date){S.cards.openHist=(S.cards.openHist===date?null:date);render();}
+
+function buildCardsView(){
+  const C=S.cards||(S.cards={stage:0,loaded:false});
+  const fresh=C.fresh||null;
+  const signedIn=!!getToken()&&!S.isGuest;
+  const stage=C.stage||0;
+  // Keep the memory layer fed quietly so the draw has something to draw from
+  const dreams=S.dreams||[];
+  const waiting=dreams.filter(function(d){return !(d.stages&&d.stages.memoryRecord)&&d.stages&&d.stages.journal&&String(d.stages.journal).trim();}).length;
+  if(waiting>0&&!S.archiveAutoTried&&!S.archiveMapProgress&&signedIn){S.archiveAutoTried=true;setTimeout(function(){mapArchive(true);},0);}
+
+  const GOLD='#c9a84a',TXT='#e0c994',MUTED='#8a6a38';
+  const top='<div style="display:flex;justify-content:space-between;align-items:center;padding:18px 22px 0;">'+
+    '<button onclick="S.showPatterns=false;render()" aria-label="Back" style="background:none;border:none;color:'+MUTED+';font-family:\'Cinzel\',serif;font-size:12px;letter-spacing:2px;padding:8px 8px 8px 0;cursor:pointer;">←</button>'+
+    '<div style="font-family:\'Cinzel\',serif;font-size:13px;letter-spacing:3px;color:'+MUTED+';min-height:16px;">'+_cgRoman(C.total||0)+'</div></div>';
+
+  let body='';
+  const noDraw=C.loaded&&!C.draw&&!C.today&&signedIn;
+  if(!signedIn){
+    body+='<div class="cg-main" style="margin:44px auto 0;"><div class="cg-back">'+_cgBackSVG()+'</div></div>'+
+      '<button onclick="S.showPatterns=false;S.view=\'login\';S.authMode=\'login\';render()" style="display:block;margin:28px auto 0;background:none;border:1px solid '+MUTED+';color:'+TXT+';font-family:\'Cinzel\',serif;font-size:9px;letter-spacing:3px;padding:10px 24px;cursor:pointer;">SIGN IN TO BEGIN</button>';
+  }else if(stage===0){
+    const tappable=!!C.draw;
+    body+='<div class="cg-main'+(tappable?' cg-tap':'')+'" '+(tappable?'onclick="cardsFlip()" role="button" aria-label="Turn the card"':'')+' style="margin:44px auto 0;">'+
+      '<div class="cg-back">'+_cgBackSVG()+(tappable?'<div class="cg-shimmer"></div>':'')+'</div></div>';
+    if(!C.loaded)body+='';
+    else if(C.error)body+='<div class="cg-note">'+esc(C.error)+'</div>';
+    else if(noDraw)body+='<div class="cg-note">Your cards begin once your entries have been read.</div>';
+  }else{
+    const sym=C.symbol||(C.draw&&C.draw.symbol)||'';
+    body+='<div class="cg-main cg-face'+(fresh==='flip'?' cg-flipin':'')+'" style="margin:44px auto 0;">'+
+      '<div style="margin-top:26px;">'+cgSigil(sym,150)+'</div>'+
+      '<div style="font-family:\'Cormorant Garamond\',serif;font-style:italic;font-size:22px;color:'+TXT+';margin-top:14px;padding:0 16px;line-height:1.2;">'+esc(_cgTitle(sym))+'.</div></div>';
+    const opts=[['approach','Approach','To step closer.'],['watch','Watch','To keep seeing, from where you stand.'],['leave','Leave','To turn, and let it be.']];
+    body+='<div style="display:flex;gap:10px;justify-content:center;margin:26px 22px 0;">'+opts.map(function(o){
+      const chosen=C.choice===o[0];
+      if(stage===1){
+        return '<div class="cg-mini cg-tap" onclick="cardsChoose(\''+o[0]+'\')" role="button"><div class="cg-back" style="display:flex;align-items:center;justify-content:center;"><span style="font-family:\'Cinzel\',serif;font-size:10px;letter-spacing:2px;color:'+TXT+';position:relative;z-index:2;">'+o[1].toUpperCase()+'</span><div class="cg-shimmer"></div></div></div>';
+      }
+      return '<div class="cg-mini cg-face'+(fresh==='choose'?' cg-flipin':'')+'" style="'+(chosen?'border-color:'+GOLD+';box-shadow:0 0 18px rgba(201,168,74,0.35);':'opacity:0.42;')+'">'+
+        '<div style="font-family:\'Cinzel\',serif;font-size:10px;letter-spacing:2px;color:'+(chosen?GOLD:TXT)+';margin-top:30px;">'+o[1].toUpperCase()+'</div>'+
+        '<div style="font-family:\'Cormorant Garamond\',serif;font-style:italic;font-size:13px;line-height:1.3;color:'+TXT+';margin-top:10px;padding:0 8px;">'+o[2]+'</div></div>';
+    }).join('')+'</div>';
+    if(C.error)body+='<div class="cg-note">'+esc(C.error)+'</div>';
+    if(stage>=3&&C.reflection){
+      body+='<p class="'+(fresh==='reflect'?'cg-fadein':'')+'" style="font-family:\'Cormorant Garamond\',serif;font-style:italic;font-size:20px;line-height:1.55;color:'+TXT+';max-width:380px;margin:34px auto 0;padding:0 26px;text-align:center;">'+esc(C.reflection)+'</p>';
+    }
+    if(stage===4){
+      body+='<div class="cg-gold cg-tap cg-rise" onclick="cardsOpenGift()" role="button" aria-label="Open the gift card" style="margin:36px auto 0;"><div class="cg-back" style="border:none;">'+_cgBackSVG().replace('viewBox="0 0 210 300"','viewBox="0 90 210 120" preserveAspectRatio="xMidYMid slice"')+'<div class="cg-shimmer"></div></div></div>';
+    }
+    if(stage>=5&&C.gift){
+      body+='<div class="cg-gold cg-open'+(fresh==='giftopen'?' cg-flipin':'')+'" style="margin:36px auto 0;"><p style="font-family:\'Cormorant Garamond\',serif;font-style:italic;font-size:19px;line-height:1.55;color:'+TXT+';margin:0;">'+esc(C.gift)+'</p></div>';
+    }
+    if(stage===6){
+      body+='<div class="cg-black cg-tap cg-rise" onclick="cardsOpenBlack()" role="button" aria-label="Open the black card" style="margin:30px auto 0;"><div class="cg-back" style="border:none;background:#0a0806;">'+_cgBlackBackSVG()+'<div class="cg-shimmer"></div></div></div>';
+    }
+    if(stage>=7&&C.blackReading){
+      body+='<div class="cg-black cg-open'+(fresh==='blackopen'?' cg-flipin':'')+'" style="margin:30px auto 0;"><p style="font-family:\'Cormorant Garamond\',serif;font-size:18px;line-height:1.6;color:#d8d0bc;margin:0;">'+esc(C.blackReading)+'</p></div>';
+    }
+    if(stage>=5){
+      body+='<button onclick="cardsGoDeeper()" style="display:block;margin:30px auto 0;background:none;border:none;color:'+MUTED+';font-family:\'Cinzel\',serif;font-size:9px;letter-spacing:3px;padding:10px;cursor:pointer;">GO DEEPER</button>';
+    }
+  }
+
+  // The spread — every card played, face up, slightly overlapping
+  const hist=(C.history||[]);
+  let spread='';
+  if(hist.length){
+    const open=hist.find(function(h){return h.date===C.openHist;});
+    spread='<div style="margin:44px 0 0;padding:0 22px;"><div class="cg-spread">'+hist.slice().reverse().map(function(h){
+      return '<div class="cg-sc'+(h.date===C.openHist?' cg-sc-on':'')+'" onclick="cardsOpenHist(\''+h.date+'\')">'+cgSigil(h.symbol,44)+
+        '<div style="font-family:\'Cormorant Garamond\',serif;font-style:italic;font-size:11px;color:'+TXT+';margin-top:4px;line-height:1.1;overflow:hidden;max-height:26px;">'+esc(_cgTitle(h.symbol))+'</div>'+
+        '<div style="font-family:\'Cinzel\',serif;font-size:7px;letter-spacing:1px;color:'+MUTED+';margin-top:4px;">'+esc(String(h.choice||'').toUpperCase())+'</div></div>';
+    }).join('')+'</div>'+
+    (open?'<div style="max-width:380px;margin:18px auto 0;text-align:center;"><div style="font-family:\'Cinzel\',serif;font-size:8px;letter-spacing:2px;color:'+MUTED+';margin-bottom:8px;">'+esc(open.date)+'</div><p style="font-family:\'Cormorant Garamond\',serif;font-style:italic;font-size:17px;line-height:1.5;color:'+TXT+';margin:0 0 10px;">'+esc(open.reflection||'')+'</p><p style="font-family:\'Cormorant Garamond\',serif;font-style:italic;font-size:15px;line-height:1.5;color:'+MUTED+';margin:0;">'+esc(open.gift||'')+'</p></div>':'')+'</div>';
+  }
+  return '<div class="scroll-view" style="background:#120d07;min-height:100vh;padding-bottom:60px;">'+top+
+    '<div style="max-width:430px;margin:0 auto;">'+body+spread+'</div></div>';
+}
+
+function buildPatternsDeepView(){
   const dreams=S.dreams||[];
   const hasRec=function(d){return !!(d.stages&&d.stages.memoryRecord);};
   const hasText=function(d){return !!(d.stages&&d.stages.journal&&String(d.stages.journal).trim());};
@@ -5269,7 +5483,7 @@ function buildPatternsView(){
 
   // Panel 1 — header + constellation
   const header='<div style="background:#f8f4ec;padding:24px 24px 28px;text-align:center;position:relative;">'+
-    '<button onclick="S.showPatterns=false;render()" style="position:absolute;left:20px;top:22px;background:none;border:none;font-family:\'Cinzel\',serif;font-size:9px;letter-spacing:2px;color:#a8844a;cursor:pointer;padding:6px 0;">← Back</button>'+
+    '<button onclick="S.patternsDeep=false;render()" style="position:absolute;left:20px;top:22px;background:none;border:none;font-family:\'Cinzel\',serif;font-size:9px;letter-spacing:2px;color:#a8844a;cursor:pointer;padding:6px 0;">← Back</button>'+
     '<h1 style="font-family:\'Cinzel Decorative\',serif;font-weight:400;font-size:18px;letter-spacing:0.3em;color:#6a4820;margin:40px 0 10px;">PATTERNS</h1>'+
     '<div style="font-family:\'IM Fell English\',serif;font-size:12px;font-style:italic;color:#8a6830;">What keeps returning to you, read across time.</div>'+
     '<div style="font-family:\'IM Fell English\',serif;font-size:11px;font-style:italic;color:#a8844a;opacity:0.8;margin-top:6px;">'+countLine+'</div>'+
@@ -5730,7 +5944,7 @@ function mandalaSigil(){
 function buildView(){
   const overlay=buildTourOverlay();
   const fb=buildFeedbackBtn();
-  if(S.showPatterns)return buildPatternsView()+fb;
+  if(S.showPatterns)return S.patternsDeep?buildPatternsDeepView()+fb:buildCardsView();
   if(S.view==='entry')return buildEntryFrame()+fb;
   if(S.view==='login')return buildLogin()+overlay+fb;
   if(S.view==='reset-request')return buildResetRequest()+fb;
