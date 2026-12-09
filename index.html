@@ -4362,6 +4362,7 @@ async function startNewMapSession(){
   localStorage.removeItem('mandala_patterns_conv');
   localStorage.removeItem('mandala_patterns_record');
   S.patternsConv=[];
+  S.patternsAutoTried=false;
   render();
 }
 
@@ -4469,68 +4470,67 @@ function buildSessionListPanel(){
 }
 
 function buildPatternsConversationPanel(){
-  const conv=S.patternsConv||loadPatternsConversation();
+  const conv=getPatternsConv();
   const hasEntries=(S.dreams||[]).filter(d=>d.stages&&d.stages.memoryRecord).length>0;
   if(!hasEntries){return '';}
   const pr=loadPatternsRecord();
   const activeId=S.activeMapSessionId;
-  const lab='font-family:\'Cinzel\',serif;font-size:8px;letter-spacing:0.2em;color:#a8844a;opacity:0.55;margin-bottom:6px;';
+  const lab='font-family:\'Cinzel\',serif;font-size:10px;letter-spacing:0.2em;color:#c9a878;opacity:0.8;margin-bottom:6px;';
 
   // Last session note — shown only when starting fresh
   const lastSessionNote=(!activeId&&conv.length===0&&pr&&pr.what_was_named)?
-    '<div style="font-family:\'IM Fell English\',serif;font-size:12px;font-style:italic;color:#9a7a5a;margin-bottom:20px;text-align:center;line-height:1.7;">'+
+    '<div style="font-family:\'IM Fell English\',serif;font-size:13px;font-style:italic;color:#bf9d70;margin-bottom:20px;text-align:center;line-height:1.7;">'+
       'Last time: '+esc(pr.what_was_named)+
-      (pr.open_questions&&pr.open_questions.length?'<br><span style="font-size:11px;opacity:0.8;">Open: '+esc(pr.open_questions[0])+'</span>':'')+
+      (pr.open_questions&&pr.open_questions.length?'<br><span style="font-size:12px;opacity:0.85;">Open: '+esc(pr.open_questions[0])+'</span>':'')+
     '</div>':'';
 
   const turns=conv.filter(function(t){return t.role!=='summary';});
   const hasSummary=conv.length>0&&conv[0].role==='summary';
   const firstIsOpening=turns.length>0&&turns[0].role==='jung'&&!hasSummary;
+  // The opening line lives in the page header; the conversation below continues from it
+  const shown=firstIsOpening?turns.slice(1):turns;
 
   let body='';
   if(conv.length===0){
+    // Fallback only: the reading normally opens by itself
     body='<div style="text-align:center;padding:8px 0 24px;">'+
       (S.patternsConvLoading?
-        '<div style="font-family:\'Cormorant Garamond\',serif;font-style:italic;font-size:15px;color:#c4a882;opacity:0.5;">...</div>':
-        '<div style="font-family:\'Cormorant Garamond\',serif;font-style:italic;font-size:17px;color:#c4a882;line-height:1.7;margin:0 auto 24px;max-width:420px;">What has been building across all your entries?</div>'+
-        (S.patternsError?'<div style="font-family:\'Cormorant Garamond\',serif;font-size:13px;color:#d08a8a;margin-bottom:14px;">'+esc(S.patternsError)+'</div>':'')+
-        '<button onclick="S.patternsError=null;invokePatternsJung()" style="background:none;border:1px solid rgba(168,132,74,0.55);color:#c4a882;font-family:\'Cinzel\',serif;font-size:9px;letter-spacing:0.3em;padding:12px 30px;border-radius:2px;cursor:pointer;">BEGIN</button>'
+        '<div style="font-family:\'Cormorant Garamond\',serif;font-style:italic;font-size:15px;color:#e8d4b0;opacity:0.6;">...</div>':
+        '<div style="font-family:\'Cormorant Garamond\',serif;font-style:italic;font-size:17px;color:#e8d4b0;line-height:1.7;margin:0 auto 24px;max-width:420px;">What has been building across all your entries?</div>'+
+        (S.patternsError?'<div style="font-family:\'Cormorant Garamond\',serif;font-size:14px;color:#e0a0a0;margin-bottom:14px;">'+esc(S.patternsError)+'</div>':'')+
+        '<button onclick="S.patternsError=null;invokePatternsJung()" style="background:none;border:1px solid rgba(201,168,120,0.65);color:#e8d4b0;font-family:\'Cinzel\',serif;font-size:10px;letter-spacing:0.3em;padding:12px 30px;border-radius:2px;cursor:pointer;">BEGIN</button>'
       )+
     '</div>';
   } else {
     body='<div style="display:flex;flex-direction:column;gap:28px;">'+
-      (hasSummary?'<div style="text-align:center;"><span style="font-family:\'Cinzel\',serif;font-size:8px;letter-spacing:0.3em;color:#a8844a;opacity:0.35;">· · ·</span></div>':'')+
-      turns.map(function(t,i){
+      (hasSummary?'<div style="text-align:center;"><span style="font-family:\'Cinzel\',serif;font-size:9px;letter-spacing:0.3em;color:#a8844a;opacity:0.5;">· · ·</span></div>':'')+
+      shown.map(function(t){
         const isJung=t.role==='jung';
-        if(i===0&&firstIsOpening){
-          // The opening line: largest text on the page, centred, most whitespace
-          return '<p style="font-family:\'Cormorant Garamond\',serif;font-style:italic;font-size:18px;line-height:1.7;color:#c4a882;text-align:center;max-width:480px;margin:0 auto 12px;">'+esc(t.text)+'</p>';
-        }
         return '<div style="display:flex;flex-direction:column;align-items:'+(isJung?'flex-start':'flex-end')+';">'+
           '<div style="'+lab+'">'+(isJung?'MANDALA':'YOU')+'</div>'+
-          '<div style="font-family:\'Cormorant Garamond\',serif;font-size:'+(isJung?'15':'14')+'px;font-style:'+(isJung?'italic':'normal')+';line-height:1.8;color:'+(isJung?'#c4a882':'#b49060')+';max-width:440px;white-space:pre-wrap;word-break:break-word;'+(isJung?'':'text-align:right;')+'">'+esc(t.text)+'</div>'+
+          '<div style="font-family:\'Cormorant Garamond\',serif;font-size:'+(isJung?'16':'15')+'px;font-style:'+(isJung?'italic':'normal')+';line-height:1.8;color:'+(isJung?'#e8d4b0':'#c9a878')+';max-width:440px;white-space:pre-wrap;word-break:break-word;'+(isJung?'':'text-align:right;')+'">'+esc(t.text)+'</div>'+
         '</div>';
       }).join('')+
-      (S.patternsConvLoading?'<div style="display:flex;flex-direction:column;align-items:flex-start;"><div style="'+lab+'">MANDALA</div><div style="font-family:\'Cormorant Garamond\',serif;font-style:italic;font-size:15px;color:#c4a882;opacity:0.4;">...</div></div>':'')+
+      (S.patternsConvLoading?'<div style="display:flex;flex-direction:column;align-items:flex-start;"><div style="'+lab+'">MANDALA</div><div style="font-family:\'Cormorant Garamond\',serif;font-style:italic;font-size:16px;color:#e8d4b0;opacity:0.5;">...</div></div>':'')+
       '<div id="patterns-conv-bottom"></div>'+
     '</div>';
   }
 
   const reply=(conv.length>0&&!S.patternsConvLoading)?
     '<div style="margin-top:40px;">'+
-      '<div style="width:100%;height:1px;background:#a8844a;opacity:0.15;margin-bottom:20px;"></div>'+
+      '<div style="width:100%;height:1px;background:#a8844a;opacity:0.3;margin-bottom:20px;"></div>'+
       '<div style="display:flex;gap:12px;align-items:flex-end;">'+
         '<textarea id="patterns-reply-box" placeholder="speak what is present..." rows="2" '+
-          'style="flex:1;min-width:0;background:transparent;border:none;border-bottom:1px solid rgba(168,132,74,0.3);outline:none;resize:none;font-family:\'Cormorant Garamond\',serif;font-size:16px;color:#c4a882;line-height:1.7;padding:8px 0;caret-color:#a8844a;border-radius:0;" '+
+          'style="flex:1;min-width:0;background:transparent;border:none;border-bottom:1px solid rgba(201,168,120,0.45);outline:none;resize:none;font-family:\'Cormorant Garamond\',serif;font-size:17px;color:#e8d4b0;line-height:1.7;padding:8px 0;caret-color:#c9a878;border-radius:0;" '+
           'onkeydown="if(event.key===\'Enter\'&&(event.metaKey||event.ctrlKey))sendPatternsReply()" '+
           'oninput="this.style.height=\'auto\';this.style.height=this.scrollHeight+\'px\'"></textarea>'+
-        '<button onclick="sendPatternsReply()" style="background:none;border:none;cursor:pointer;padding:0 0 10px;font-family:\'Cinzel\',serif;font-size:9px;letter-spacing:0.2em;color:#a8844a;opacity:0.85;flex-shrink:0;">SEND</button>'+
+        '<button onclick="sendPatternsReply()" style="background:none;border:none;cursor:pointer;padding:0 0 10px;font-family:\'Cinzel\',serif;font-size:10px;letter-spacing:0.2em;color:#c9a878;flex-shrink:0;">SEND</button>'+
       '</div>'+
-      ((S.mapSessions||[]).length?'':'<div style="text-align:center;margin-top:28px;"><button onclick="startNewMapSession()" style="background:none;border:none;font-family:\'Cinzel\',serif;font-size:8px;letter-spacing:0.2em;color:#a8844a;opacity:0.5;cursor:pointer;">+ NEW READING</button></div>')+
+      ((S.mapSessions||[]).length?'':'<div style="text-align:center;margin-top:28px;"><button onclick="startNewMapSession()" style="background:none;border:none;font-family:\'Cinzel\',serif;font-size:9px;letter-spacing:0.2em;color:#a8844a;opacity:0.75;cursor:pointer;">+ NEW READING</button></div>')+
     '</div>':'';
 
-  return '<div>'+
-    '<div style="width:40px;height:1px;background:#a8844a;opacity:0.3;margin:0 auto 36px;"></div>'+
+  return '<div id="patterns-conv-anchor">'+
+    '<div style="width:40px;height:1px;background:#a8844a;opacity:0.4;margin:0 auto 36px;"></div>'+
     lastSessionNote+
     body+
     reply+
@@ -5048,30 +5048,46 @@ let _constTimer=null;
 function openPatterns(){
   // A brief cached before the server gained the patterns packet is stale — drop it
   if(_longitudinalBrief&&!_longitudinalBrief.focalPacket){_longitudinalBrief=null;_longitudinalBriefAt=0;}
+  S.constPulsed=false;S.patternsAutoTried=false;
   S.showPatterns=true;render();
   fetchLongitudinalBrief().then(function(b){
     if(b&&b!==S.longitudinalBrief){S.longitudinalBrief=b;render();}
   }).catch(function(){});
 }
 
-function _phraseKey(focal){return focal.map(function(f){return f.symbol+':'+f.appearances;}).join(',');}
+// Images that were left unreturned: arrested moments first, then once-only symbols (max 2)
+function getUnmetItems(brief){
+  const items=[];
+  ((brief&&brief.arrestedMoments)||[]).slice(0,2).forEach(function(m){items.push({image:m.image,kind:'arrested'});});
+  if(items.length<2){
+    ((brief&&brief.onceOnlySymbols)||[]).slice(0,2-items.length).forEach(function(s){items.push({image:s.symbol,kind:'once'});});
+  }
+  return items;
+}
 
-// One living sentence per focal symbol (Haiku, cached server-side and in localStorage)
+function _phraseKey(focal,unmet){
+  return focal.map(function(f){return f.symbol+':'+f.appearances;}).join(',')+'|'+(unmet||[]).map(function(u){return u.image;}).join(',');
+}
+
+// Living sentences: one per focal symbol, one per unmet image (Haiku; cached server-side + localStorage)
 async function loadActivePhrases(){
   const brief=S.longitudinalBrief;
   const focal=(brief&&brief.focalPacket)||[];
-  if(!focal.length||S.activePhrasesLoading)return;
-  const key=_phraseKey(focal);
+  const unmet=getUnmetItems(brief);
+  if((!focal.length&&!unmet.length)||S.activePhrasesLoading)return;
+  const key=_phraseKey(focal,unmet);
   try{
     const c=JSON.parse(localStorage.getItem('mandala_active_phrases')||'null');
-    if(c&&c.key===key&&Date.now()-c.at<6*3600*1000){S.activePhrases=c.phrases;S.activePhrasesKey=key;render();return;}
+    if(c&&c.key===key&&Date.now()-c.at<6*3600*1000){S.activePhrases=c.phrases||[];S.unmetSentences=c.unmet||{};S.activePhrasesKey=key;render();return;}
   }catch(e){}
   S.activePhrasesLoading=true;
   try{
-    const d=await apiCall('/api/symbols/phrases','POST',{symbols:focal});
+    const d=await apiCall('/api/symbols/phrases','POST',{symbols:focal,unmet:unmet});
     S.activePhrases=(d&&d.phrases)||[];
-    try{localStorage.setItem('mandala_active_phrases',JSON.stringify({key:key,at:Date.now(),phrases:S.activePhrases}));}catch(e){}
-  }catch(e){S.activePhrases=[];}
+    const um={};((d&&d.unmet)||[]).forEach(function(u){um[String(u.image).toLowerCase()]=u.sentence;});
+    S.unmetSentences=um;
+    try{localStorage.setItem('mandala_active_phrases',JSON.stringify({key:key,at:Date.now(),phrases:S.activePhrases,unmet:um}));}catch(e){}
+  }catch(e){S.activePhrases=[];S.unmetSentences={};}
   S.activePhrasesKey=key; // set on every path so a failure cannot loop
   S.activePhrasesLoading=false;
   render();
@@ -5082,34 +5098,49 @@ function _hashStr(str){let h=2166136261;for(let i=0;i<str.length;i++){h^=str.cha
 function constellationHover(g){
   const t=document.getElementById('const-label');if(!t)return;
   const x=parseFloat(g.getAttribute('data-x')),y=parseFloat(g.getAttribute('data-y'));
-  const left=x>220;
-  t.textContent=g.getAttribute('data-sym')||'';
+  const n=parseInt(g.getAttribute('data-count')||'1',10);
+  const left=x>200;
+  t.textContent=(g.getAttribute('data-sym')||'')+(n>1?' · '+n+'×':'');
   t.setAttribute('text-anchor',left?'end':'start');
   t.setAttribute('x',left?x-12:x+12);
   t.setAttribute('y',y+4);
   t.style.opacity='1';
   clearTimeout(_constTimer);
-  _constTimer=setTimeout(function(){t.style.opacity='0';},2000);
+  _constTimer=setTimeout(function(){t.style.opacity='0';},2200);
 }
 
-function buildConstellationSVG(data,dominant){
+// Position: distance from centre = depth (centre deepest). Angle = family, so related
+// symbols cluster without being labelled; symbols with no family fall back to a stable hash.
+function buildConstellationSVG(data,dominant,families,pulse){
   const size=320,c=size/2,maxR=c*0.85,guideR=maxR*0.6;
+  const symToFam={};
+  Object.keys(families||{}).forEach(function(fn){
+    ((families[fn]&&families[fn].members)||[]).forEach(function(m){symToFam[String(m).toLowerCase().trim()]=fn;});
+  });
+  const present=[];
+  data.forEach(function(s){const f=symToFam[s.symbol.toLowerCase().trim()];if(f&&present.indexOf(f)<0)present.push(f);});
+  present.sort();
   let marks='';
-  data.forEach(function(s){
+  data.forEach(function(s,i){
     const dom=s.symbol===dominant;
-    const ang=(_hashStr(s.symbol)%360)*Math.PI/180;
-    // depth 1 = most archetypal = nearest the centre; the most persistent image sits closest in
-    const r=dom?maxR*0.14:maxR*(1-s.depth_score*0.85);
+    const h=_hashStr(s.symbol);
+    const fam=symToFam[s.symbol.toLowerCase().trim()];
+    let angDeg;
+    if(fam){angDeg=(present.indexOf(fam)+0.5)*(360/present.length)+((h%1000)/1000-0.5)*46;}
+    else angDeg=h%360;
+    const ang=angDeg*Math.PI/180;
+    const r=maxR*(1-s.depth_score*0.85);
     const x=c+Math.cos(ang)*r,y=c+Math.sin(ang)*r;
     const sz=dom?7:Math.min(4+s.frequency*0.4,8);
     const op=dom?1:Math.max(s.recency_weight*0.9,0.3);
-    marks+='<g data-sym="'+esc(s.symbol)+'" data-x="'+x.toFixed(1)+'" data-y="'+y.toFixed(1)+'" onmouseenter="constellationHover(this)" ontouchstart="constellationHover(this)" style="cursor:pointer;">'+
+    marks+='<g data-sym="'+esc(s.symbol)+'" data-count="'+s.frequency+'" data-x="'+x.toFixed(1)+'" data-y="'+y.toFixed(1)+'" onmouseenter="constellationHover(this)" ontouchstart="constellationHover(this)" style="cursor:pointer;">'+
       '<circle cx="'+x.toFixed(1)+'" cy="'+y.toFixed(1)+'" r="16" fill="url(#cGlow)"/>'+
-      '<circle cx="'+x.toFixed(1)+'" cy="'+y.toFixed(1)+'" r="'+sz+'" fill="'+(dom?'#8b2635':'#a8844a')+'" opacity="'+op.toFixed(2)+'"/>'+
+      '<circle'+(pulse?' class="cpulse" style="animation-delay:'+((i%9)*0.18).toFixed(2)+'s;"':'')+' cx="'+x.toFixed(1)+'" cy="'+y.toFixed(1)+'" r="'+sz+'" fill="'+(dom?'#8b2635':'#a8844a')+'" opacity="'+op.toFixed(2)+'"/>'+
       (dom?'<circle cx="'+x.toFixed(1)+'" cy="'+y.toFixed(1)+'" r="'+(sz+4)+'" fill="none" stroke="#8b2635" stroke-width="0.5" stroke-opacity="0.4"/>':'')+
     '</g>';
   });
   return '<svg viewBox="0 0 '+size+' '+size+'" style="width:100%;max-width:'+size+'px;display:block;margin:0 auto;overflow:visible;">'+
+    '<style>@keyframes cPulse{0%,100%{transform:scale(1)}50%{transform:scale(1.45)}}.cpulse{transform-box:fill-box;transform-origin:center;animation:cPulse 2.2s ease-in-out 2;}</style>'+
     '<defs>'+
       '<radialGradient id="cDis" cx="50%" cy="50%" r="50%"><stop offset="60%" stop-color="#f8f4ec" stop-opacity="0"/><stop offset="100%" stop-color="#f8f4ec" stop-opacity="1"/></radialGradient>'+
       '<radialGradient id="cGlow" cx="50%" cy="50%" r="50%"><stop offset="0%" stop-color="#a8844a" stop-opacity="0.15"/><stop offset="100%" stop-color="#a8844a" stop-opacity="0"/></radialGradient>'+
@@ -5118,41 +5149,39 @@ function buildConstellationSVG(data,dominant){
     '<circle cx="'+c+'" cy="'+c+'" r="'+maxR+'" fill="none" stroke="#a8844a" stroke-width="0.5" stroke-opacity="0.06"/>'+
     marks+
     '<circle cx="'+c+'" cy="'+c+'" r="'+c+'" fill="url(#cDis)" style="pointer-events:none;"/>'+
-    '<text id="const-label" x="0" y="0" font-family="IM Fell English, serif" font-style="italic" font-size="11" fill="#a8844a" style="opacity:0;transition:opacity 0.6s ease;pointer-events:none;"></text>'+
+    '<text id="const-label" x="0" y="0" font-family="IM Fell English, serif" font-style="italic" font-size="12" fill="#8a6830" style="opacity:0;transition:opacity 0.6s ease;pointer-events:none;"></text>'+
   '</svg>';
 }
 
 function buildUnmetPanel(brief){
-  const entries=[];
-  ((brief&&brief.arrestedMoments)||[]).slice(0,2).forEach(function(m){
-    entries.push({image:m.image,sentence:'This image came and the conversation moved on. Something in it hasn’t finished.'});
-  });
-  if(entries.length<2){
-    ((brief&&brief.onceOnlySymbols)||[]).slice(0,2-entries.length).forEach(function(s){
-      entries.push({image:s.symbol,sentence:'It appeared once and was not returned to.'});
-    });
-  }
-  if(!entries.length)return'';
+  const items=getUnmetItems(brief);
+  if(!items.length)return'';
+  const fb={arrested:['It was touched, then the conversation moved on.','Something here is still open.'],once:['It came once and has not come back.','It appeared a single time, long ago.']};
+  const used={arrested:0,once:0};
   return '<div style="margin-bottom:44px;padding:0 16px;">'+
-    '<div style="font-family:\'Cinzel\',serif;font-size:9px;letter-spacing:0.25em;color:#a8844a;opacity:0.5;margin-bottom:28px;">WHAT HAS NOT BEEN MET</div>'+
+    '<div style="font-family:\'Cinzel\',serif;font-size:10px;letter-spacing:0.25em;color:#a8844a;opacity:0.75;margin-bottom:28px;">STILL WAITING</div>'+
     '<div style="display:flex;flex-direction:column;gap:28px;">'+
-      entries.map(function(e){
+      items.map(function(e){
+        const gen=(S.unmetSentences||{})[String(e.image).toLowerCase()];
+        const list=fb[e.kind]||fb.once;
+        const sentence=gen||list[(used[e.kind]++)%list.length];
         return '<div>'+
-          '<div style="font-family:\'Cormorant Garamond\',serif;font-style:italic;font-size:15px;color:#c4a882;margin-bottom:6px;line-height:1.5;word-break:break-word;">'+esc(e.image)+'</div>'+
-          '<div style="font-family:\'Cormorant Garamond\',serif;font-size:13px;color:#9a7a5a;line-height:1.9;">'+esc(e.sentence)+'</div>'+
+          '<div style="font-family:\'Cormorant Garamond\',serif;font-style:italic;font-size:16px;color:#e8d4b0;margin-bottom:6px;line-height:1.5;word-break:break-word;">'+esc(e.image)+'</div>'+
+          '<div style="font-family:\'Cormorant Garamond\',serif;font-size:14px;color:#bf9d70;line-height:1.9;">'+esc(sentence)+'</div>'+
         '</div>';
       }).join('')+
     '</div>'+
   '</div>';
 }
 
+function getPatternsConv(){return S.patternsConv||loadPatternsConversation();}
+
 function buildPatternsView(){
   const dreams=S.dreams||[];
   const hasRec=function(d){return !!(d.stages&&d.stages.memoryRecord);};
   const hasText=function(d){return !!(d.stages&&d.stages.journal&&String(d.stages.journal).trim());};
   const read=dreams.filter(hasRec).length;
-  const waiting=dreams.filter(function(d){return !hasRec(d)&&hasText(d);}).length;   // processable by mapArchive
-  const imageOnly=dreams.filter(function(d){return !hasRec(d)&&!hasText(d);}).length; // nothing to read — never "waiting"
+  const waiting=dreams.filter(function(d){return !hasRec(d)&&hasText(d);}).length; // processable by mapArchive
   // Fetch gravitational field silently in background if natal chart available — used by Jung/Oracle only
   if(S.natalChart&&!S.gravitationalField&&!S.gravitationalFieldLoading){fetchGravitationalField();}
 
@@ -5160,21 +5189,40 @@ function buildPatternsView(){
   const focal=(brief&&brief.focalPacket)||[];
   const cdata=(brief&&brief.constellationData)||[];
   const dominant=(brief&&brief.dominantSymbol)||null;
-  if(focal.length&&S.activePhrasesKey!==_phraseKey(focal)&&!S.activePhrasesLoading){setTimeout(loadActivePhrases,0);}
+  const unmetItems=getUnmetItems(brief);
+  const conv=getPatternsConv();
+
+  // Quiet background work — the person never sees a queue
+  if((focal.length||unmetItems.length)&&S.activePhrasesKey!==_phraseKey(focal,unmetItems)&&!S.activePhrasesLoading){setTimeout(loadActivePhrases,0);}
+  if(waiting>0&&!S.archiveAutoTried&&!S.archiveMapProgress&&getToken()&&!S.isGuest){S.archiveAutoTried=true;setTimeout(mapArchive,0);}
+  // Mandala has already spoken when you arrive: open the reading automatically the first time
+  if(conv.length===0&&focal.length&&!S.patternsConvLoading&&!S.patternsAutoTried&&getToken()&&!S.isGuest){S.patternsAutoTried=true;setTimeout(invokePatternsJung,0);}
 
   const progress=(S.archiveMapProgress&&S.archiveMapProgress.current!=='Complete'?
     '<div style="margin:14px auto 0;max-width:260px;">'+
       '<div style="height:2px;background:#c8a84020;border-radius:1px;margin-bottom:6px;">'+
         '<div style="height:2px;border-radius:1px;background:linear-gradient(90deg,#c9a030,#8b2635);transition:width 0.4s;width:'+Math.round(S.archiveMapProgress.done/Math.max(1,S.archiveMapProgress.total)*100)+'%;"></div>'+
       '</div>'+
-      '<div style="font-family:\'IM Fell English\',serif;font-size:11px;font-style:italic;color:#8a683099;">Reading entries… '+S.archiveMapProgress.done+' of '+S.archiveMapProgress.total+'</div>'+
+      '<div style="font-family:\'IM Fell English\',serif;font-size:11px;font-style:italic;color:#8a683099;">Reading your entries…</div>'+
     '</div>':'');
 
   const countLine=(read===0?
     'Your patterns will appear as you record and reflect on your entries.':
-    read+' entries read across time'+
-      (imageOnly>0?' · '+imageOnly+' image-only':'')+
-      (waiting>0?' · <button onclick="mapArchive()" style="background:none;border:none;font-family:\'IM Fell English\',serif;font-size:12px;font-style:italic;color:#8a6830;cursor:pointer;text-decoration:underline;padding:0;">'+waiting+' more waiting</button>':''));
+    read+' entries read across time');
+
+  // Mandala's opening line, visible above the fold
+  const turns=conv.filter(function(t){return t.role!=='summary';});
+  const hasSummary=conv.length>0&&conv[0].role==='summary';
+  const openingTurn=(!hasSummary&&turns.length&&turns[0].role==='jung')?turns[0]:null;
+  let opening='';
+  if(openingTurn){
+    opening='<div style="margin:30px auto 0;max-width:420px;">'+
+      '<p style="font-family:\'Cormorant Garamond\',serif;font-style:italic;font-size:20px;line-height:1.6;color:#6a4820;margin:0 0 14px;">'+esc(openingTurn.text)+'</p>'+
+      '<button onclick="var e=document.getElementById(\'patterns-conv-anchor\');if(e)e.scrollIntoView({behavior:\'smooth\',block:\'center\'})" style="background:none;border:none;font-family:\'Cinzel\',serif;font-size:9px;letter-spacing:0.25em;color:#a8844a;cursor:pointer;padding:6px 10px;">ANSWER ↓</button>'+
+    '</div>';
+  } else if(S.patternsConvLoading&&conv.length===0){
+    opening='<div style="margin:30px auto 0;font-family:\'Cormorant Garamond\',serif;font-style:italic;font-size:18px;color:#a8844a;opacity:0.6;">...</div>';
+  }
 
   // Panel 1 — header + constellation
   const header='<div style="background:#f8f4ec;padding:24px 24px 28px;text-align:center;position:relative;">'+
@@ -5182,14 +5230,17 @@ function buildPatternsView(){
     '<h1 style="font-family:\'Cinzel Decorative\',serif;font-weight:400;font-size:18px;letter-spacing:0.3em;color:#6a4820;margin:40px 0 12px;">PATTERNS</h1>'+
     '<div style="font-family:\'IM Fell English\',serif;font-size:12px;font-style:italic;color:#a8844a;">'+countLine+'</div>'+
     progress+
+    opening+
   '</div>';
 
   const constellation=cdata.length?
     '<div style="background:#f8f4ec;padding:8px 24px 40px;">'+
-      buildConstellationSVG(cdata,dominant)+
+      buildConstellationSVG(cdata,dominant,brief&&brief.symbolFamilies,!S.constPulsed)+
       '<div style="font-family:\'Cinzel\',serif;font-size:9px;letter-spacing:0.2em;color:#a8844a;text-align:center;margin-top:16px;opacity:0.75;">YOUR INNER CONSTELLATION ACROSS TIME</div>'+
+      '<div style="font-family:\'IM Fell English\',serif;font-style:italic;font-size:12px;color:#8a6830;text-align:center;margin-top:8px;opacity:0.85;">closer to the edge, nearer the surface — closer to the centre, deeper in</div>'+
     '</div>':
     (read>0?'<div style="background:#f8f4ec;padding:8px 24px 40px;text-align:center;font-family:\'IM Fell English\',serif;font-style:italic;font-size:13px;color:#a8844a;opacity:0.8;">The constellation forms as entries are read.</div>':'');
+  if(cdata.length&&!S.constPulsed){setTimeout(function(){S.constPulsed=true;},5000);}
 
   // Panel 2 — what is moving
   const phrases=S.activePhrases||[];
@@ -5212,8 +5263,9 @@ function buildPatternsView(){
   }
   const gradFrom=focal.length?'#f0e8d5':'#f8f4ec';
 
-  // Panels 3 + 4 — dark ground: what has not been met, then the conversation
-  const dark='<div style="background:linear-gradient(to bottom,'+gradFrom+',#2a1a08);height:80px;"></div>'+
+  // Panels 3 + 4 — dark ground: still waiting, then the conversation
+  const dark='<style>#patterns-reply-box::placeholder{color:rgba(232,212,176,0.5);font-style:italic;}</style>'+
+    '<div style="background:linear-gradient(to bottom,'+gradFrom+',#2a1a08);height:80px;"></div>'+
     '<div style="background:#2a1a08;padding:8px 24px 96px;">'+
       '<div style="max-width:560px;margin:0 auto;">'+
         buildUnmetPanel(brief)+
