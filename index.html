@@ -88,7 +88,7 @@ html,body{
 .cgv-fb{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;}
 .cgv-art .cgv-live{position:absolute;inset:0;opacity:0;transition:opacity .6s ease;}
 .cgv-art .cgv-live.on{opacity:1;}
-.cgv-art .cgv-live svg{width:100%;height:100%;}
+.cgv-art .cgv-live img,.cgv-dfix>img{display:block;width:100%;height:100%;object-fit:cover;}
 .cgv-cap{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;padding:0 10px;width:100%;box-sizing:border-box;}
 .cgv-cn{font-family:'Cormorant Garamond',serif;font-weight:500;font-size:17px;letter-spacing:.04em;color:#e0c994;line-height:1.15;}
 .cgv-cf{font-family:'Cormorant Garamond',serif;font-style:italic;font-size:12.5px;color:#a8884e;}
@@ -5390,7 +5390,7 @@ function cgBackHTML(){return '<div class="cgv-back">'+_cgBackSVG()+'<div class="
 function cgMiniBack(){return '<div class="cgv-back">'+_cgBackSVG().replace('viewBox="0 0 210 300"','viewBox="45 80 120 140" preserveAspectRatio="xMidYMid slice"')+'<div class="cgv-shimmer"></div></div>';}
 function cgGoldBack(){return '<div class="cgv-back" style="border:none;">'+_cgBackSVG().replace('viewBox="0 0 210 300"','viewBox="0 90 210 120" preserveAspectRatio="xMidYMid slice"')+'<div class="cgv-shimmer"></div></div>';}
 function cgArtHTML(card,sz){
-  const img=card.image_svg&&!card.image_failed?'<div class="cgv-live on">'+card.image_svg+'</div>':'';
+  const img=card.image&&!card.image_failed?'<div class="cgv-live on"><img alt="" src="'+card.image+'"></div>':'';
   return '<div class="cgv-art" data-cid="'+card.id+'"><div class="cgv-fb">'+_cgArt(card.pattern,sz||110)+'</div>'+img+'</div>';
 }
 function cgFaceHTML(card){
@@ -5405,18 +5405,18 @@ function cgScroll(el){if(el&&el.scrollIntoView){try{el.scrollIntoView({behavior:
 
 // ── entry ─────────────────────────────────────────────────────────────────
 async function cardsOpen(){
-  const C=_cgC();cgStop();C.view='session';C.ph='loading';C.loaded=false;C.busy=false;C.msgs=[];C.card=null;
+  const C=_cgC();cgStop();C.view='session';C.ph='loading';C.loaded=false;C.busy=false;C.msgs=[];C.card=null;C.rec=false;C.turned=false;
   if(!getToken()||S.isGuest)return;
   let o=null,col=null;
   try{[o,col]=await Promise.all([_cgTimeout(apiCall('/api/cards/session/open','GET'),60000),_cgTimeout(apiCall('/api/cards/collection','GET'),20000)]);}catch(e){}
   C.cards=(col&&col.cards)||[];C.loaded=true;
-  if(o&&o.active){C.sid=o.active.session_id;C.offer={pattern:o.active.pattern,count:o.active.count,tradition:o.active.tradition,unfinished_entries:o.active.entries};C.question=o.active.question;C.msgs=o.active.exchange||[];
-    C.ph=o.active.recognized?'recognised':'exchange';}
+  if(o&&o.active){C.sid=o.active.session_id;C.offer={pattern:o.active.pattern,pattern_name:o.active.pattern_name,count:o.active.count,tradition:o.active.tradition,unfinished_entries:o.active.entries};C.question=o.active.question;C.msgs=o.active.exchange||[];
+    C.ph='exchange';C.rec=!!o.active.recognized;}
   else if(o&&o.pattern){C.offer=o;C.ph='down';}
   else{C.offer=null;C.view='collection';C.ph='none';}
   if(S.showPatterns)render();
   if(C.ph==='exchange')setTimeout(function(){cgFocus();},80);
-  if(C.ph==='recognised')cgRecognised(true);
+  if(C.ph==='exchange'&&C.rec)setTimeout(function(){cgRecognised(true);},120);
 }
 function cardsExit(){cgStop();S.showPatterns=false;render();}
 function cardsShowCollection(){const C=_cgC();cgStop();C.view='collection';render();}
@@ -5443,7 +5443,7 @@ function cgTurn(){
   f.classList.remove('cg-pulse4','cgv-down');f.onclick=null;
   const cl=document.getElementById('cg-collink');if(cl)cl.remove();
   const o=C.offer;
-  cgFlipTo(f,'<div style="margin-top:26px;">'+_cgArt(o.pattern,150)+'</div><div class="cgv-ptitle">'+esc(_cgTitle(o.pattern))+'.</div><div class="cgv-psub">Appeared '+o.count+' times across your entries</div>','cgv-face');
+  cgFlipTo(f,'<div style="margin-top:26px;">'+_cgArt(o.pattern,150)+'</div><div class="cgv-ptitle">'+esc(o.pattern_name||_cgTitle(o.pattern))+'.</div><div class="cgv-psub">Appeared '+o.count+' times across your entries</div>','cgv-face');
   cgAt(600+1300,cgThree);
 }
 function cgThree(){
@@ -5506,46 +5506,45 @@ async function cgSend(){
   if(!d||!d.reply){C.msgs.pop();if(um)um.remove();t.value=text;C.busy=false;return;}
   const a=cgLogAdd('cgv-am',d.reply);if(a)a.classList.add('cg-fade');C.msgs.push({role:'assistant',content:d.reply});
   C.busy=false;
-  if(d.recognition==='yes'){C.ph='recognised';t.disabled=true;cgRecognised(false);}
+  if(d.recognition==='yes'&&!C.rec){cgRecognised(false);}
   else if(d.ended){C.ph='ended';const iw=document.getElementById('cg-inwrap');if(iw)iw.style.display='none';
     cgAt(2500,function(){const x=cgLogAdd('cg-fade');if(x)x.innerHTML='<button class="cgv-link" onclick="cardsShowCollection()">LEAVE IT HERE</button>';});}
 }
 // ── recognition: the conversation holds, fades, and a card rises ───────────
 function cgRecognised(resumed){
-  const C=_cgC();
+  const C=_cgC();C.rec=true;
   C.gen=_cgTimeout(apiCall('/api/cards/generate','POST',{session_id:C.sid}),150000).then(function(r){return r&&r.card;}).catch(function(){return null;});
-  const wait=resumed?0:1800;
-  cgAt(wait,function(){const fl=document.getElementById('cg-flow');if(fl){const t=document.getElementById('cg-in');if(t)t.blur();fl.style.transition='opacity 1.4s ease';fl.style.opacity='0';}});
-  cgAt(wait+1400+1000,async function(){
+  cgAt(resumed?0:1800,async function(){
     const card=await C.gen;
-    const fl=document.getElementById('cg-flow');if(!fl)return;
-    if(!card){fl.innerHTML='<div class="cgv-note">Something is still forming. Come back in a moment.</div>';fl.style.transition='opacity .6s';fl.style.opacity='1';C.ph='down';return;}
-    C.card=card;C.ph='final';C.cards=(C.cards||[]).filter(function(x){return x.id!==card.id;});C.cards.push(card);
-    fl.style.transition='none';fl.style.opacity='1';window.scrollTo(0,0);
-    fl.innerHTML='<div class="cg-rise" style="padding-top:8vh;"><div class="cgv-main cgv-down cg-pulse4" id="cg-main" onclick="cgTurnFinal()" role="button" aria-label="Turn the card">'+cgBackHTML()+'</div></div>';
+    const fl=document.getElementById('cg-flow');if(!fl||document.getElementById('cg-cardwrap'))return;
+    const wrap=document.createElement('div');wrap.id='cg-cardwrap';wrap.style.cssText='padding:34px 0 20px;';
+    if(!card){wrap.innerHTML='<div class="cgv-note">Something is still forming. Come back in a moment.</div>';fl.appendChild(wrap);return;}
+    C.card=card;C.turned=false;C.cards=(C.cards||[]).filter(function(x){return x.id!==card.id;});C.cards.push(card);
+    wrap.innerHTML='<div class="cg-rise"><div class="cgv-main cgv-down cg-pulse4" id="cg-final" style="margin-top:0;" onclick="cgTurnFinal()" role="button" aria-label="Turn the card">'+cgBackHTML()+'</div></div>';
+    fl.appendChild(wrap);cgScroll(wrap);
     try{if(navigator.vibrate)navigator.vibrate([0,40,0]);}catch(e){}
   });
 }
 function cgTurnFinal(){
-  const C=_cgC();if(C.ph!=='final'||!C.card)return;C.ph='turningF';
-  const f=document.getElementById('cg-main');if(!f)return;
+  const C=_cgC();if(!C.card||C.turned)return;C.turned=true;
+  const f=document.getElementById('cg-final');if(!f)return;
   f.classList.remove('cg-pulse4','cgv-down');f.onclick=null;
   cgFlipTo(f,cgFaceHTML(C.card),'cgv-face');
-  cgAt(650,function(){C.ph='arrived';
+  cgAt(650,function(){
     const d=document.createElement('div');d.className='cg-fade';d.style.cssText='max-width:300px;margin:0 auto;';
     d.innerHTML='<div class="cgv-note">'+esc(C.card.arrival_line)+'</div><button class="cgv-link" onclick="cardsShowCollection()">COLLECTION</button>';
-    if(f.parentNode)f.parentNode.appendChild(d);
+    const w=document.getElementById('cg-cardwrap');if(w){w.appendChild(d);cgScroll(f);}
     cgPoll(C.card);});
 }
 async function cgPoll(card){
-  if(card.image_svg||card.image_failed||!card.image_pending)return;
+  if(card.image||card.image_failed||!card.image_pending)return;
   for(let i=0;i<30;i++){
     await new Promise(function(r){setTimeout(r,3000);});
     if(!S.showPatterns)return;
     let d=null;try{d=await apiCall('/api/cards/'+card.id,'GET');}catch(e){continue;}
     const c=d&&d.card;if(!c)continue;
-    if(c.image_svg){card.image_svg=c.image_svg;card.image_pending=false;
-      document.querySelectorAll('.cgv-art[data-cid="'+card.id+'"]').forEach(function(a){const l=document.createElement('div');l.className='cgv-live';l.innerHTML=c.image_svg;a.appendChild(l);requestAnimationFrame(function(){requestAnimationFrame(function(){l.classList.add('on');});});});
+    if(c.image){card.image=c.image;card.image_pending=false;
+      document.querySelectorAll('.cgv-art[data-cid="'+card.id+'"]').forEach(function(a){const l=document.createElement('div');l.className='cgv-live';l.innerHTML='<img alt="" src="'+c.image+'">';a.appendChild(l);requestAnimationFrame(function(){requestAnimationFrame(function(){l.classList.add('on');});});});
       return;}
     if(c.image_failed){card.image_failed=true;return;}
   }
@@ -5570,7 +5569,7 @@ function cgOpenDetail(id,el){
   d.style.cssText='top:'+r.top+'px;left:'+r.left+'px;width:'+r.width+'px;height:'+r.height+'px;border-radius:8px;';
   const col=(_CG_TERR[c.territory]||_CG_TERR.first_light).c;
   const paras=String(c.story||'').split(/\n\s*\n/).filter(Boolean).map(function(p){return '<p>'+esc(p)+'</p>';}).join('');
-  const art=c.image_svg&&!c.image_failed?c.image_svg:_cgArt(c.pattern,170);
+  const art=c.image&&!c.image_failed?'<img alt="" src="'+c.image+'">':_cgArt(c.pattern,170);
   d.innerHTML='<div class="cgv-dfix" style="opacity:0;transition:opacity .4s ease .2s;">'+art+'</div>'+
     '<div class="cgv-dscroll" style="opacity:0;transition:opacity .4s ease .25s;"><div class="cgv-dbody"><div class="cgv-dh">'+esc(c.card_name)+'</div><div class="cgv-dfg">'+esc(c.figure)+' · '+esc(c.tradition)+'</div>'+
     '<div class="cgv-story">'+paras+'</div><div style="height:1px;background:'+col+';opacity:.6;margin:34px 0 26px;"></div>'+
@@ -5588,7 +5587,7 @@ function cgCloseDetail(){
 }
 async function cgFlagImage(id){
   try{await apiCall('/api/cards/'+id+'/flag-image','POST');}catch(e){}
-  const C=_cgC(),c=(C.cards||[]).filter(function(x){return x.id===id;})[0];if(c){c.image_svg=null;c.image_failed=true;}
+  const C=_cgC(),c=(C.cards||[]).filter(function(x){return x.id===id;})[0];if(c){c.image=null;c.image_failed=true;}
   cgCloseDetail();if(S.showPatterns)render();
 }
 
