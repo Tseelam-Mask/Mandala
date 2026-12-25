@@ -75,12 +75,12 @@ html,body{
 .cg-wess p.cg-unf.on{opacity:1;}
 .cg-egg{position:fixed;left:50%;bottom:calc(34px + env(safe-area-inset-bottom));width:34px;height:34px;margin-left:-17px;padding:8px;box-sizing:content-box;opacity:.1;color:#fff;cursor:pointer;-webkit-tap-highlight-color:transparent;background:none;border:none;}
 .cg-egg:hover{opacity:.2;}
-.cg-ex{position:absolute;inset:0;display:flex;flex-direction:column;padding:calc(64px + env(safe-area-inset-top)) 26px calc(18px + env(safe-area-inset-bottom));}
+.cg-ex{position:absolute;inset:0;display:flex;flex-direction:column;padding:calc(64px + env(safe-area-inset-top)) 26px calc(96px + env(safe-area-inset-bottom));}
 .cg-exlog{flex:1;overflow-y:auto;-webkit-overflow-scrolling:touch;display:flex;flex-direction:column;gap:20px;padding-bottom:16px;}
 .cg-q{font-family:'Cormorant Garamond',serif;font-style:italic;font-size:22px;line-height:1.5;color:rgba(255,255,255,.88);}
 .cg-um{font-family:'Cormorant Garamond',serif;font-size:17px;line-height:1.55;color:rgba(255,255,255,.4);}
 .cg-am{font-family:'Cormorant Garamond',serif;font-size:19px;line-height:1.65;color:rgba(255,255,255,.82);white-space:pre-wrap;}
-.cg-in{width:100%;box-sizing:border-box;min-height:56px;max-height:30vh;resize:none;background:none;border:none;border-top:1px solid rgba(255,255,255,.08);outline:none;color:rgba(255,255,255,.85);font-family:'Cormorant Garamond',serif;font-size:19px;line-height:1.55;padding:14px 0 6px;caret-color:rgba(255,255,255,.6);}
+.cg-in{width:100%;box-sizing:border-box;flex:0 0 auto;min-height:110px;max-height:30vh;resize:none;background:rgba(255,255,255,.025);border:none;border-top:1px solid rgba(255,255,255,.18);outline:none;color:rgba(255,255,255,.85);font-family:'Cormorant Garamond',serif;font-size:19px;line-height:1.55;padding:14px 0 6px;caret-color:rgba(255,255,255,.6);}
 .cg-dots{display:block;width:6px;height:6px;border-radius:50%;background:rgba(255,255,255,.5);animation:cgDotP 1.8s ease-in-out infinite;}
 .cg-art{position:absolute;left:0;right:0;top:0;height:60%;overflow:hidden;}
 .cg-art svg{display:block;width:100%;height:100%;}
@@ -5369,7 +5369,7 @@ function cgStageHTML(){
 function cgExHTML(){
   const C=_cgC();let h='<div class="cg-q">'+esc(C.question||'')+'</div>';
   (C.msgs||[]).forEach(function(m){h+='<div class="'+(m.role==='user'?'cg-um':'cg-am')+'">'+esc(m.content)+'</div>';});
-  return '<div class="cg-ex" id="cg-ex"><div class="cg-exlog" id="cg-log">'+h+'</div><textarea id="cg-in" class="cg-in" rows="2" aria-label="Reply" onkeydown="cgKey(event)" ontouchstart="cgTS(event)" ontouchend="cgTE(event)"></textarea></div>';
+  return '<div class="cg-ex" id="cg-ex"><div class="cg-exlog" id="cg-log" onclick="cgFocus()">'+h+'</div><textarea id="cg-in" class="cg-in" rows="2" aria-label="Reply" onkeydown="cgKey(event)" ontouchstart="cgTS(event)" ontouchend="cgTE(event)"></textarea></div>';
 }
 
 // ── the turn ──────────────────────────────────────────────────────────────
@@ -5435,6 +5435,7 @@ async function cgBegin(){
 }
 
 // ── the exchange ──────────────────────────────────────────────────────────
+function cgFocus(){const t=document.getElementById('cg-in');if(t)t.focus();}
 function cgKey(ev){if(ev.key==='Enter'&&!ev.shiftKey){ev.preventDefault();cgSend();}}
 var _cgTY=null;
 function cgTS(ev){_cgTY=ev.touches&&ev.touches[0]?ev.touches[0].clientY:null;}
