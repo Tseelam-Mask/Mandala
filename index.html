@@ -69,8 +69,10 @@ html,body{
 .cg-wc.in{animation:cgSlide .7s cubic-bezier(.34,1.56,.64,1) both;}
 .cg-wc .cg-frame{width:100%;}
 .cg-wword{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;padding:18px;text-align:center;font-family:'Cormorant Garamond',serif;font-style:italic;font-size:30px;line-height:1.2;color:rgba(255,255,255,.86);transition:opacity .3s;}
-.cg-wess{position:absolute;inset:0;padding:30px 24px 24px;display:flex;flex-direction:column;justify-content:center;gap:18px;overflow:hidden;}
-.cg-wess p{margin:0;font-family:'Cormorant Garamond',serif;font-size:18px;line-height:1.55;color:rgba(255,255,255,.84);}
+.cg-wess{position:relative;padding:32px 24px 28px;display:flex;flex-direction:column;justify-content:center;gap:18px;min-height:100%;box-sizing:border-box;}
+.cg-frame.cg-sel{aspect-ratio:auto;min-height:calc(min(72vw,270px) * 1.4);}
+.cg-wc.dim .cg-wword{font-size:24px;-webkit-line-clamp:4;display:-webkit-box;-webkit-box-orient:vertical;overflow:hidden;align-items:initial;justify-content:initial;padding:24px 18px;}
+.cg-wess p{margin:0;font-family:'Cormorant Garamond',serif;font-size:clamp(16px,4.6vw,18px);line-height:1.55;color:rgba(255,255,255,.84);}
 .cg-wess p.cg-unf{font-style:italic;color:rgba(255,255,255,.52);font-size:16px;opacity:0;transition:opacity .6s ease;}
 .cg-wess p.cg-unf.on{opacity:1;}
 .cg-egg{position:fixed;left:50%;bottom:calc(34px + env(safe-area-inset-bottom));width:34px;height:34px;margin-left:-17px;padding:8px;box-sizing:content-box;opacity:.1;color:#fff;cursor:pointer;-webkit-tap-highlight-color:transparent;background:none;border:none;}
@@ -5305,7 +5307,7 @@ const _CG_ORDER=['dissolution','first_light','return','wholeness'];
 const _CG_MARK_OF={'Indian epic':'lotus','Indian classical':'om','Chinese':'enso','Greek':'labyrinth','Celtic':'triskelion','Norse':'valknut','Egyptian':'ankh','Sufi':'star8','Alchemical':'ouroboros','Medieval European':'cross','Renaissance':'vesica','Mesoamerican':'spiral','Buddhist':'wheel','Shinto':'torii'};
 const _CG_MARKS={
   lotus:'<path d="M12 20c-3-3-3-8 0-12 3 4 3 9 0 12z"/><path d="M12 20c-5-1-8-5-8-9 4 0 7 3 8 9z"/><path d="M12 20c5-1 8-5 8-9-4 0-7 3-8 9z"/>',
-  om:'<text x="12" y="18" text-anchor="middle" font-size="18" fill="currentColor" stroke="none">ॐ</text>',
+  om:'<path d="M4 9c0-2.5 4.5-3 6-1s-1 3.5-3 3.5c4-1 8 .5 8 4.2s-5 4.8-9 2.6"/><path d="M11 8c1-3 5-3.5 6.5-1"/><path d="M14.5 5c1.2 2 4 2 5 0"/><circle cx="17" cy="2.6" r=".7"/>',
   enso:'<path d="M12 3.5a8.5 8.5 0 1 0 8 5.5"/>',
   labyrinth:'<circle cx="12" cy="12" r="9"/><path d="M12 3v4M12 7a5 5 0 1 1-5 5M7 12a3 3 0 0 1 3-3M17 12a5 5 0 0 1-5 5"/>',
   triskelion:'<path d="M12 12c0-4 3-6 6-5"/><path d="M12 12c-3.5 2-3.5 5.5-1 8" /><path d="M12 12c3.5 2 1 6-3 6.5" opacity="0"/><path d="M12 12c-4-1-6-4-5-7"/>',
@@ -5403,12 +5405,14 @@ function cgThree(){
 function cgPick(i){
   const C=_cgC();if(C.ph!=='three')return;C.ph='selected';C.sel=i;
   const e=C.offer.unfinished_entries[i];
+  const others=[0,1,2].filter(function(j){return j!==i;});
   for(let j=0;j<3;j++){const w=document.getElementById('cg-w'+j);if(!w)continue;
     w.classList.remove('in');
-    if(j===i){w.style.setProperty('--r','translateX(0) rotate(0) scale(1)');w.style.zIndex=5;
-      const fr=w.querySelector('.cg-frame');fr.classList.remove('cg-worn');
+    if(j===i){w.style.setProperty('--r','translateY(-36px) rotate(0) scale(1)');w.style.zIndex=5;
+      const fr=w.querySelector('.cg-frame');fr.classList.remove('cg-worn');fr.classList.add('cg-sel');
       fr.innerHTML='<div class="cg-wess"><p>'+esc(e.essence)+'</p><p class="cg-unf" id="cg-unf">'+esc(e.unfinished_line)+'</p></div>';
-    }else{w.style.opacity='.28';w.style.setProperty('--r',(j<i?'translateX(-150px) rotate(-8deg) scale(.42)':'translateX(150px) rotate(8deg) scale(.42)'));w.style.zIndex=1;w.style.pointerEvents='none';}
+    }else{const left=others.indexOf(j)===0;w.classList.add('dim');w.style.opacity='.28';
+      w.style.setProperty('--r',left?'translateX(-150px) rotate(-8deg) scale(.42)':'translateX(150px) rotate(8deg) scale(.42)');w.style.zIndex=1;w.style.pointerEvents='none';}
   }
   const me=document.getElementById('cg-w'+i);if(me)me.style.pointerEvents='none';
   cgAt(400+800,function(){const u=document.getElementById('cg-unf');if(u)u.classList.add('on');C.ph='surfaced';});
