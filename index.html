@@ -5588,7 +5588,7 @@ function cgOpenDetail(id,el){
   d.innerHTML='<div class="cgv-dfix" style="opacity:0;transition:opacity .4s ease .2s;">'+art+'</div>'+
     '<div class="cgv-dscroll" style="opacity:0;transition:opacity .4s ease .25s;"><div class="cgv-dbody"><div class="cgv-dh">'+esc(c.card_name)+'</div><div class="cgv-dfg">'+esc(c.figure)+' · '+esc(c.tradition)+'</div>'+
     '<div class="cgv-story">'+paras+'</div><div style="height:1px;background:'+col+';opacity:.6;margin:34px 0 26px;"></div>'+
-    '<div class="cgv-pers"><p>'+esc(c.pattern_personal)+'</p><p class="cgv-es">'+esc(c.entry_essence)+'</p><p>'+esc(c.arrival_line)+'</p><p style="font-size:13px;color:#6a5028;margin-bottom:6px;">'+esc(c.card_date)+'</p>'+(c.image&&c.image_credit?'<p style="font-size:12px;line-height:1.5;color:#6a5028;font-style:italic;">'+esc(c.image_credit)+'</p>':'')+
+    '<div class="cgv-pers">'+(c.pattern_universal?'<p style="font-size:14px;color:#8a6a38;font-style:italic;">'+esc(c.pattern_universal)+'</p>':'')+'<p>'+esc(c.pattern_personal)+'</p><p class="cgv-es">'+esc(c.entry_essence)+'</p><p>'+esc(c.arrival_line)+'</p><p style="font-size:13px;color:#6a5028;margin-bottom:6px;">'+esc(c.card_date)+'</p>'+(c.image&&c.image_credit?'<p style="font-size:12px;line-height:1.5;color:#6a5028;font-style:italic;">'+esc(c.image_credit)+'</p>':'')+
     '<button onclick="cgFlagImage('+c.id+')" style="margin-top:18px;background:none;border:none;color:#4a3818;font-family:\'Cormorant Garamond\',serif;font-size:12px;cursor:pointer;padding:6px 0;">This image does not belong</button></div></div></div>'+
     '<button class="cgv-x" onclick="cgCloseDetail()" aria-label="Close">×</button>';
   document.body.appendChild(d);
