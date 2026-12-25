@@ -81,6 +81,7 @@ html,body{
 .cg-um{font-family:'Cormorant Garamond',serif;font-size:17px;line-height:1.55;color:rgba(255,255,255,.4);}
 .cg-am{font-family:'Cormorant Garamond',serif;font-size:19px;line-height:1.65;color:rgba(255,255,255,.82);white-space:pre-wrap;}
 .cg-in{width:100%;box-sizing:border-box;flex:0 0 auto;min-height:110px;max-height:30vh;resize:none;background:rgba(255,255,255,.025);border:none;border-top:1px solid rgba(255,255,255,.18);outline:none;color:rgba(255,255,255,.85);font-family:'Cormorant Garamond',serif;font-size:19px;line-height:1.55;padding:14px 0 6px;caret-color:rgba(255,255,255,.6);}
+.cg-send{position:absolute;right:26px;bottom:calc(104px + env(safe-area-inset-bottom));background:none;border:none;font-family:'Cormorant Garamond',serif;font-style:italic;font-size:16px;color:rgba(255,255,255,.45);padding:8px 4px;cursor:pointer;}
 .cg-dots{display:block;width:6px;height:6px;border-radius:50%;background:rgba(255,255,255,.5);animation:cgDotP 1.8s ease-in-out infinite;}
 .cg-art{position:absolute;left:0;right:0;top:0;height:60%;overflow:hidden;}
 .cg-art svg{display:block;width:100%;height:100%;}
@@ -5369,7 +5370,7 @@ function cgStageHTML(){
 function cgExHTML(){
   const C=_cgC();let h='<div class="cg-q">'+esc(C.question||'')+'</div>';
   (C.msgs||[]).forEach(function(m){h+='<div class="'+(m.role==='user'?'cg-um':'cg-am')+'">'+esc(m.content)+'</div>';});
-  return '<div class="cg-ex" id="cg-ex"><div class="cg-exlog" id="cg-log" onclick="cgFocus()">'+h+'</div><textarea id="cg-in" class="cg-in" rows="2" aria-label="Reply" onkeydown="cgKey(event)" ontouchstart="cgTS(event)" ontouchend="cgTE(event)"></textarea></div>';
+  return '<div class="cg-ex" id="cg-ex"><div class="cg-exlog" id="cg-log" onclick="cgFocus()">'+h+'</div><textarea id="cg-in" class="cg-in" rows="2" aria-label="Reply" onkeydown="cgKey(event)" ontouchstart="cgTS(event)" ontouchend="cgTE(event)"></textarea><button class="cg-send" onclick="cgSend()" aria-label="Send">Send</button></div>';
 }
 
 // ── the turn ──────────────────────────────────────────────────────────────
