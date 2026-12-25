@@ -5418,6 +5418,20 @@ async function cardsOpen(){
   if(S.showPatterns)render();
   if(C.ph==='exchange')setTimeout(function(){cgFocus();},80);
   if(C.ph==='exchange'&&C.rec)setTimeout(function(){cgRecognised(true);},120);
+  cgRepaint();
+}
+// Cards without a museum artwork (earlier generated pictures, or none yet) get one found for them, quietly, one at a time.
+async function cgRepaint(){
+  const C=_cgC();if(S._cgRepainting)return;S._cgRepainting=true;S._cgTried=S._cgTried||{};
+  try{
+    const todo=(C.cards||[]).filter(function(c){return !c.image_credit&&!S._cgTried[c.id];});
+    for(let i=0;i<todo.length;i++){
+      const c=todo[i];S._cgTried[c.id]=1;
+      let d=null;try{d=await _cgTimeout(apiCall('/api/cards/'+c.id+'/repaint','POST'),150000);}catch(e){continue;}
+      if(d&&d.card){Object.assign(c,{image:d.card.image,image_credit:d.card.image_credit,image_failed:d.card.image_failed});
+        if(S.showPatterns&&_cgC().view==='collection'&&!document.getElementById('cg-detail'))render();}
+    }
+  }finally{S._cgRepainting=false;}
 }
 function cardsExit(){cgStop();S.showPatterns=false;render();}
 function cardsShowCollection(){const C=_cgC();cgStop();C.view='collection';render();}
