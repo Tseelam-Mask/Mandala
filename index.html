@@ -5409,7 +5409,8 @@ async function cardsOpen(){
   const C=_cgC();cgStop();C.view='session';C.ph='loading';C.loaded=false;C.busy=false;C.msgs=[];C.card=null;C.rec=false;C.turned=false;
   if(!getToken()||S.isGuest)return;
   let o=null,col=null;
-  try{[o,col]=await Promise.all([_cgTimeout(apiCall('/api/cards/session/open','GET'),60000),_cgTimeout(apiCall('/api/cards/collection','GET'),20000)]);}catch(e){}
+  C.err=false;
+  try{[o,col]=await Promise.all([_cgTimeout(apiCall('/api/cards/session/open','GET'),60000),_cgTimeout(apiCall('/api/cards/collection','GET'),20000)]);}catch(e){C.err=true;}
   C.cards=(col&&col.cards)||[];C.loaded=true;
   if(o&&o.active){C.sid=o.active.session_id;C.offer={pattern:o.active.pattern,pattern_name:o.active.pattern_name,count:o.active.count,tradition:o.active.tradition,unfinished_entries:o.active.entries};C.question=o.active.question;C.msgs=o.active.exchange||[];
     C.ph='exchange';C.rec=!!o.active.recognized;}
@@ -5432,6 +5433,11 @@ async function cgRepaint(){
         if(S.showPatterns&&_cgC().view==='collection'&&!document.getElementById('cg-detail'))render();}
     }
   }finally{S._cgRepainting=false;}
+}
+function cgNotYet(){
+  const C=_cgC();
+  if(C.err){const n=document.getElementById('cg-empty-note');if(n)n.textContent='Looking again...';cardsOpen();return;}
+  const n=document.getElementById('cg-empty-note');if(n){n.style.opacity='0.3';setTimeout(function(){n.style.opacity='1';},300);}
 }
 function cardsExit(){cgStop();S.showPatterns=false;render();}
 function cardsShowCollection(){const C=_cgC();cgStop();C.view='collection';render();}
@@ -5568,7 +5574,7 @@ async function cgPoll(card){
 // ── the collection ────────────────────────────────────────────────────────
 function cgCollectionHTML(){
   const C=_cgC(),cards=C.cards||[];
-  if(!cards.length)return '<div class="cgv-empty"><div class="cgv-main cgv-down cg-pulse4" style="margin-top:0;" onclick="cardsOpen()">'+cgBackHTML()+'</div><div class="cgv-note">Something is waiting to be named.</div></div>';
+  if(!cards.length)return '<div class="cgv-empty"><div class="cgv-main cgv-down cg-pulse4" style="margin-top:0;" onclick="cgNotYet()">'+cgBackHTML()+'</div><div class="cgv-note" id="cg-empty-note">'+(_cgC().err?'Could not reach Mandala just now. Tap the card to try again.':'Nothing is ready to turn yet. A card comes once the same image has returned in two or more of your entries. Keep writing; it will come.')+'</div></div>';
   let h='<div class="cgv-sec">Cards</div>';
   const groups=_CG_ORDER.map(function(t){return {t:t,cs:cards.filter(function(c){return c.territory===t;}).sort(function(a,b){return new Date(b.earned_at)-new Date(a.earned_at);})};}).filter(function(g){return g.cs.length;});
   groups.forEach(function(g,gi){
