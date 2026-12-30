@@ -5412,7 +5412,7 @@ async function cardsOpen(){
   C.err=false;
   try{[o,col]=await Promise.all([_cgTimeout(apiCall('/api/cards/session/open','GET'),60000),_cgTimeout(apiCall('/api/cards/collection','GET'),20000)]);}catch(e){C.err=true;}
   C.cards=(col&&col.cards)||[];C.loaded=true;
-  if(o&&o.active){C.sid=o.active.session_id;C.offer={pattern:o.active.pattern,pattern_name:o.active.pattern_name,count:o.active.count,tradition:o.active.tradition,unfinished_entries:o.active.entries};C.question=o.active.question;C.msgs=o.active.exchange||[];
+  if(o&&o.active){C.sid=o.active.session_id;C.offer={pattern:o.active.pattern,pattern_name:o.active.pattern_name,count:o.active.count,kind:o.active.kind,tradition:o.active.tradition,unfinished_entries:o.active.entries};C.question=o.active.question;C.msgs=o.active.exchange||[];
     C.ph='exchange';C.rec=!!o.active.recognized;}
   else if(o&&o.pattern){C.offer=o;C.ph='down';}
   else{C.offer=null;C.view='collection';C.ph='none';}
@@ -5464,7 +5464,7 @@ function cgTurn(){
   f.classList.remove('cg-pulse4','cgv-down');f.onclick=null;
   const cl=document.getElementById('cg-collink');if(cl)cl.remove();
   const o=C.offer;
-  cgFlipTo(f,'<div style="margin-top:26px;">'+_cgArt(o.pattern,150)+'</div><div class="cgv-ptitle">'+esc(o.pattern_name||_cgTitle(o.pattern))+'.</div><div class="cgv-psub">Appeared '+o.count+' times across your entries</div>','cgv-face');
+  cgFlipTo(f,'<div style="margin-top:26px;">'+_cgArt(o.pattern,150)+'</div><div class="cgv-ptitle">'+esc(o.pattern_name||_cgTitle(o.pattern))+'.</div><div class="cgv-psub">'+(o.kind==='unfinished'?'Left unfinished in your entries':'Appeared '+o.count+' times across your entries')+'</div>','cgv-face');
   cgAt(600+1300,cgThree);
 }
 function cgThree(){
@@ -5498,7 +5498,7 @@ async function cgBegin(){
   const g=document.getElementById('cg-gold');if(!g)return;g.onclick=null;g.classList.remove('cgv-tapme');
   const e=C.offer.unfinished_entries[C.sel];
   let d=null;
-  try{d=await _cgTimeout(apiCall('/api/cards/session/start','POST',{pattern:C.offer.pattern,selected_entry_id:e.entry_id,offer:{pattern_name:C.offer.pattern_name,tradition:C.offer.tradition,count:C.offer.count,entries:C.offer.unfinished_entries}}),60000);}catch(err){}
+  try{d=await _cgTimeout(apiCall('/api/cards/session/start','POST',{pattern:C.offer.pattern,selected_entry_id:e.entry_id,offer:{pattern_name:C.offer.pattern_name,tradition:C.offer.tradition,count:C.offer.count,kind:C.offer.kind,entries:C.offer.unfinished_entries}}),60000);}catch(err){}
   if(!d||!d.question){C.ph='gold';g.onclick=cgBegin;g.classList.add('cgv-tapme');const m=document.createElement('div');m.className='cgv-note';m.id='cg-startnote';m.textContent='That did not open. Tap the card to try again.';const old=document.getElementById('cg-startnote');if(old)old.remove();g.insertAdjacentElement('afterend',m);return;}
   C.sid=d.session_id;C.question=d.question;C.msgs=[];
   g.classList.remove('cgv-rise');g.style.height='auto';g.className='cgv-gold cgv-open cgv-flipin';g.innerHTML='<p>'+esc(d.question)+'</p>';
@@ -5574,7 +5574,7 @@ async function cgPoll(card){
 // ── the collection ────────────────────────────────────────────────────────
 function cgCollectionHTML(){
   const C=_cgC(),cards=C.cards||[];
-  if(!cards.length)return '<div class="cgv-empty"><div class="cgv-main cgv-down cg-pulse4" style="margin-top:0;" onclick="cgNotYet()">'+cgBackHTML()+'</div><div class="cgv-note" id="cg-empty-note">'+(_cgC().err?'Could not reach Mandala just now. Tap the card to try again.':'Nothing is ready to turn yet. A card comes once the same image has returned in two or more of your entries. Keep writing; it will come.')+'</div></div>';
+  if(!cards.length)return '<div class="cgv-empty"><div class="cgv-main cgv-down cg-pulse4" style="margin-top:0;" onclick="cgNotYet()">'+cgBackHTML()+'</div><div class="cgv-note" id="cg-empty-note">'+(_cgC().err?'Could not reach Mandala just now. Tap the card to try again.':'Nothing is ready to turn yet. A card comes when an image returns in two or more of your entries, or when something in an entry was left unfinished. Keep writing; it will come.')+'</div></div>';
   let h='<div class="cgv-sec">Cards</div>';
   const groups=_CG_ORDER.map(function(t){return {t:t,cs:cards.filter(function(c){return c.territory===t;}).sort(function(a,b){return new Date(b.earned_at)-new Date(a.earned_at);})};}).filter(function(g){return g.cs.length;});
   groups.forEach(function(g,gi){
