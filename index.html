@@ -1855,6 +1855,7 @@ function openDream(id){
   S.generatedSvg=null;S.replyText='';S.civStory='';S.civArt=null;
   S.vesselConversation=[];S.vesselReady=false;
   S.integAffirmations=[];S.integConversation=[];S.individConversation=[];
+  if(d&&d.stages&&String(d.stages.integrate||'').trim()&&!d.stages.integrateAt){updateDream(id,x=>({...x,stages:{...x.stages,integrateAt:new Date().toISOString()}}));}
   S.view='dream';
   // Show phase picker if dream has progress, otherwise go straight to enter
   if(done.length > 0){
@@ -2093,7 +2094,7 @@ async function generateAffirmations(dreamId){
     const viLabel=({dream:'Dream',sign:'Synchronicity',vision:'Vision',feeling:'Feeling',journal:'Waking Journal'})[dream.entryType||'dream']||'Entry';
     const integPrompt=viLabel+': "'+dream.stages.journal+'"\n\nDialogue:\n'+conv+'\n\nChosen practices: '+selectedOptions.join(', ')+'\n'+(followUp?'Plan: '+followUp:'')+'\n\nAffirmations generated: '+S.integAffirmations.join(' | ')+'\n\nAs Jung, write a poetic, specific integration guidance that weaves the dream\'s unconscious content into the chosen embodied practices. Speak directly to how these specific practices will carry the dream\'s wisdom into the body. Under 300 words.';
     const integText=await callClaude(JUNG_BREAKDOWN_SYS(),[{role:'user',content:integPrompt}],600);
-    updateDream(dreamId,d=>({...d,stages:{...d.stages,integrate:integText}}));
+    updateDream(dreamId,d=>({...d,stages:{...d.stages,integrate:integText,affirmations:(S.integAffirmations||[]).slice(),integrateAt:new Date().toISOString(),checkin:null}}));
   }catch(e){alert('Error generating affirmations: '+e.message);}
   S.loading=false;render();
 }
@@ -5574,7 +5575,7 @@ async function cgPoll(card){
 // ── the collection ────────────────────────────────────────────────────────
 function cgCollectionHTML(){
   const C=_cgC(),cards=C.cards||[];
-  if(!cards.length)return '<div class="cgv-empty"><div class="cgv-main cgv-down cg-pulse4" style="margin-top:0;" onclick="cgNotYet()">'+cgBackHTML()+'</div><div class="cgv-note" id="cg-empty-note">'+(_cgC().err?'Could not reach Mandala just now. Tap the card to try again.':'Nothing is ready to turn yet. A card comes when an image returns in two or more of your entries, or when something in an entry was left unfinished. Keep writing; it will come.')+'</div></div>';
+  if(!cards.length)return '<div class="cgv-empty"><div class="cgv-main cgv-down cg-pulse4" style="margin-top:0;" onclick="cgNotYet()">'+cgBackHTML()+'</div><div class="cgv-note" id="cg-empty-note">'+(_cgC().err?'Could not reach Mandala just now. Tap the card to try again.':'Nothing is ready to turn yet. A card comes when an image keeps returning across your entries, or when something in an entry was left unfinished. Keep writing; it will come.')+'</div></div>';
   let h='<div class="cgv-sec">Cards</div>';
   const groups=_CG_ORDER.map(function(t){return {t:t,cs:cards.filter(function(c){return c.territory===t;}).sort(function(a,b){return new Date(b.earned_at)-new Date(a.earned_at);})};}).filter(function(g){return g.cs.length;});
   groups.forEach(function(g,gi){
@@ -5594,7 +5595,7 @@ function cgOpenDetail(id,el){
   d.innerHTML='<div class="cgv-dfix" style="opacity:0;transition:opacity .4s ease .2s;">'+art+'</div>'+
     '<div class="cgv-dscroll" style="opacity:0;transition:opacity .4s ease .25s;"><div class="cgv-dbody"><div class="cgv-dh">'+esc(c.card_name)+'</div><div class="cgv-dfg">'+esc(c.figure)+' · '+esc(c.tradition)+'</div>'+
     '<div class="cgv-story">'+paras+'</div><div style="height:1px;background:'+col+';opacity:.6;margin:34px 0 26px;"></div>'+
-    '<div class="cgv-pers">'+(c.pattern_universal?'<p style="font-size:14px;color:#8a6a38;font-style:italic;">'+esc(c.pattern_universal)+'</p>':'')+'<p>'+esc(c.pattern_personal)+'</p><p class="cgv-es">'+esc(c.entry_essence)+'</p><p>'+esc(c.arrival_line)+'</p><p style="font-size:13px;color:#6a5028;margin-bottom:6px;">'+esc(c.card_date)+'</p>'+(c.image&&c.image_credit?'<p style="font-size:12px;line-height:1.5;color:#6a5028;font-style:italic;">'+esc(c.image_credit)+'</p>':'')+
+    '<div class="cgv-pers">'+(c.pattern_universal?'<p style="font-size:14px;color:#8a6a38;font-style:italic;">'+esc(c.pattern_universal)+'</p>':'')+'<p>'+esc(c.pattern_personal)+'</p><p class="cgv-es">'+esc(c.entry_essence)+'</p>'+(c.integration_phrase?'<p style="font-size:14px;color:#8a6a38;margin:0 0 4px;">From what you intended to carry:</p><p style="margin:0 0 1em 18px;font-style:italic;">&ldquo;'+esc(c.integration_phrase)+'&rdquo;</p><p style="font-size:14px;color:#8a6a38;">'+(c.checked_in?'You reported that something moved.':'What happened next was not recorded.')+'</p>':'')+'<p>'+esc(c.arrival_line)+'</p><p style="font-size:13px;color:#6a5028;margin-bottom:6px;">'+esc(c.card_date)+'</p>'+(c.image&&c.image_credit?'<p style="font-size:12px;line-height:1.5;color:#6a5028;font-style:italic;">'+esc(c.image_credit)+'</p>':'')+
     '<button onclick="cgFlagImage('+c.id+')" style="margin-top:18px;background:none;border:none;color:#4a3818;font-family:\'Cormorant Garamond\',serif;font-size:12px;cursor:pointer;padding:6px 0;">This image does not belong</button></div></div></div>'+
     '<button class="cgv-x" onclick="cgCloseDetail()" aria-label="Close">×</button>';
   document.body.appendChild(d);
@@ -6833,7 +6834,7 @@ function buildHome(){
           ${leafBorderSVG(145,85,28)}
           ${leafBorderSVGBottom(145,85,28)}
           <span style="font-size:20px;margin-bottom:6px;display:block;color:#7a4810;">⊙</span>
-          <span style="font-family:'Cinzel',serif;font-size:8px;letter-spacing:3px;text-transform:uppercase;color:#7a4810;">Cards</span>
+          <span style="font-family:'Cinzel',serif;font-size:8px;letter-spacing:3px;text-transform:uppercase;color:#7a4810;">Integrate</span>
           <span style="font-size:7px;opacity:0.42;margin-top:3px;font-family:'IM Fell English',serif;font-style:italic;letter-spacing:1px;color:#7a4810;"></span>
         </button>
       </div>
@@ -6966,6 +6967,32 @@ function buildArchive(){
 }
 
 // ── Dream Shell ────────────────────────────────────────────────────────────────
+// Three weeks after an integration plan, the entry asks, once and quietly, what moved. It waits as long as it needs to.
+function ciPending(d){
+  const st=(d&&d.stages)||{};
+  if(!String(st.integrate||'').trim())return false;
+  if(st.checkin&&String(st.checkin.response||'').trim())return false;
+  const at=st.integrateAt?new Date(st.integrateAt).getTime():0;
+  return !!at&&Date.now()-at>21*864e5;
+}
+function ciSave(id){
+  const el=document.getElementById('ci-box');const v=el?el.value.trim():'';if(!v)return;
+  updateDream(id,function(d){return {...d,stages:{...d.stages,checkin:{response:v,at:new Date().toISOString()}}};});
+  render();
+}
+function ciLater(id){S._ciLater=S._ciLater||{};S._ciLater[id]=1;render();}
+function buildCheckin(d){
+  const st=d.stages||{};const ph=(st.affirmations&&st.affirmations[0])||'';
+  return '<div style="padding:56px 28px 40px;text-align:center;max-width:520px;margin:0 auto;">'+
+    '<div style="font-family:\'Cormorant Garamond\',serif;font-size:20px;line-height:1.7;color:#3a2810;">Three weeks ago something was asked of you.</div>'+
+    (ph?'<div style="font-family:\'Cormorant Garamond\',serif;font-style:italic;font-size:18px;line-height:1.7;color:#7a5828;margin:22px 0;">&ldquo;'+esc(ph)+'&rdquo;</div>':'<div style="height:22px;"></div>')+
+    '<div style="font-family:\'Cormorant Garamond\',serif;font-size:20px;color:#3a2810;margin-bottom:22px;">What moved?</div>'+
+    '<textarea id="ci-box" rows="5" aria-label="What moved" style="width:100%;box-sizing:border-box;background:rgba(255,252,242,0.5);border:1px solid rgba(140,105,40,0.3);padding:14px;font-family:\'Cormorant Garamond\',serif;font-size:17px;line-height:1.7;color:#3a2810;resize:vertical;"></textarea>'+
+    '<div style="display:flex;justify-content:center;gap:22px;margin-top:20px;align-items:center;">'+
+      '<button onclick="ciSave(\''+d.id+'\')" style="background:none;border:1px solid #8a6830;color:#5a4018;font-family:\'Cinzel\',serif;font-size:9px;letter-spacing:3px;padding:10px 22px;cursor:pointer;">SET IT DOWN</button>'+
+      '<button onclick="ciLater(\''+d.id+'\')" style="background:none;border:none;color:#8a6830;font-family:\'Cormorant Garamond\',serif;font-size:14px;cursor:pointer;">not yet</button>'+
+    '</div></div>';
+}
 function buildDream(){
   const dream=getDream();if(!dream)return buildHome();
   const done=completedStages(dream);
@@ -6980,6 +7007,7 @@ function buildDream(){
   else if(S.activeStage==='enter')phaseContent=buildEnterPhase(dream,done);
   else if(S.activeStage==='descend')phaseContent=buildDescendPhase(dream,conv,hasConv,done);
   else if(S.activeStage==='return')phaseContent=buildReturnPhase(dream,hasText,curText);
+  if(ciPending(dream)&&!(S._ciLater&&S._ciLater[dream.id]))phaseContent=buildCheckin(dream);
 
   const phaseNames={enter:'I · Enter',descend:'II · Descend',return:'III · Return'};
   const phaseColors={enter:'rgba(145,85,28,0.65)',descend:'rgba(42,68,155,0.65)',return:'rgba(175,52,38,0.65)'};
@@ -7004,7 +7032,7 @@ function buildDream(){
             <div style="font-family:'Cinzel',serif;font-size:7px;letter-spacing:2px;color:rgba(140,100,40,0.4);text-transform:uppercase;margin-bottom:1px;">${getEntryConfig(dream).glyph} ${getEntryConfig(dream).label}</div>
             <div style="font-family:'Cinzel Decorative',serif;font-size:11px;letter-spacing:2px;color:#7a5828;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${esc(dream.title)}</div>
           </div>
-          <div style="font-family:'Cinzel',serif;font-size:7px;letter-spacing:2px;color:${phaseColors[S.activeStage]};flex-shrink:0;">${phaseNames[S.activeStage]}</div>
+          <div style="font-family:'Cinzel',serif;font-size:7px;letter-spacing:2px;color:${phaseColors[S.activeStage]};flex-shrink:0;">${phaseNames[S.activeStage]||''}</div>
         </div>
       </div>
 
