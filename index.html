@@ -5498,8 +5498,8 @@ async function cgBegin(){
   const g=document.getElementById('cg-gold');if(!g)return;g.onclick=null;g.classList.remove('cgv-tapme');
   const e=C.offer.unfinished_entries[C.sel];
   let d=null;
-  try{d=await _cgTimeout(apiCall('/api/cards/session/start','POST',{pattern:C.offer.pattern,selected_entry_id:e.entry_id}),60000);}catch(err){}
-  if(!d||!d.question){C.ph='gold';g.onclick=cgBegin;g.classList.add('cgv-tapme');return;}
+  try{d=await _cgTimeout(apiCall('/api/cards/session/start','POST',{pattern:C.offer.pattern,selected_entry_id:e.entry_id,offer:{pattern_name:C.offer.pattern_name,tradition:C.offer.tradition,count:C.offer.count,entries:C.offer.unfinished_entries}}),60000);}catch(err){}
+  if(!d||!d.question){C.ph='gold';g.onclick=cgBegin;g.classList.add('cgv-tapme');const m=document.createElement('div');m.className='cgv-note';m.id='cg-startnote';m.textContent='That did not open. Tap the card to try again.';const old=document.getElementById('cg-startnote');if(old)old.remove();g.insertAdjacentElement('afterend',m);return;}
   C.sid=d.session_id;C.question=d.question;C.msgs=[];
   g.classList.remove('cgv-rise');g.style.height='auto';g.className='cgv-gold cgv-open cgv-flipin';g.innerHTML='<p>'+esc(d.question)+'</p>';
   cgAt(700,function(){
